@@ -1,8 +1,14 @@
+import 'package:finova/features/chart_of_accounts/domain/chart_account.dart';
 import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accounts.dart';
+import 'package:finova/features/dashboard/application/dashboard_controller.dart';
 import 'package:finova/features/dashboard/domain/dashboard_calculator.dart';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_chart_of_accounts_repository.dart';
+import 'support/fake_ledger_repository.dart';
+import 'support/fake_receivables_repository.dart';
 
 FinanceTransaction tx(
   String id, {
@@ -165,5 +171,63 @@ void main() {
     );
     expect(s.receivables, 300000);
     expect(s.receivableCount, 1);
+  });
+
+  group('DashboardController', () {
+    late FakeLedgerRepository ledger;
+    late FakeChartOfAccountsRepository chart;
+    late FakeReceivablesRepository receivables;
+    setUp(() {
+      ledger = FakeLedgerRepository()
+        ..items = [
+          tx(
+            'in',
+            type: TransactionType.income,
+            amount: 400000,
+            date: DateTime.utc(2026, 11, 2),
+          ),
+        ];
+      chart = FakeChartOfAccountsRepository()
+        ..accounts = defaultChartOfAccounts;
+      receivables = FakeReceivablesRepository();
+    });
+    tearDown(() async {
+      await ledger.dispose();
+      await receivables.dispose();
+    });
+
+    DashboardController create() => DashboardController(
+      ledgerRepository: ledger,
+      chartRepository: chart,
+      receivablesRepository: receivables,
+      companyId: 'c1',
+      clock: () => today,
+    );
+
+    test('menyusun snapshot setelah semua sumber termuat', () async {
+      final c = create();
+      expect(c.loading, isTrue);
+      await pumpEventQueue();
+      expect(c.loading, isFalse);
+      expect(c.loadError, isNull);
+      expect(c.snapshot!.cashBalance, 400000);
+      expect(c.snapshot!.income, 400000);
+      c.dispose();
+    });
+
+    test('error sumber data menjadi pesan dan retry memulihkan', () async {
+      chart.readFailure = const ChartOfAccountsFailure('gagal');
+      final c = create();
+      await pumpEventQueue();
+      expect(c.loading, isFalse);
+      expect(c.snapshot, isNull);
+      expect(c.loadError, isNotNull);
+      chart.readFailure = null;
+      c.retry();
+      await pumpEventQueue();
+      expect(c.loadError, isNull);
+      expect(c.snapshot, isNotNull);
+      c.dispose();
+    });
   });
 }
