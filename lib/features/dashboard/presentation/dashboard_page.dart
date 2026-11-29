@@ -44,6 +44,7 @@ class _DashboardPageState extends State<DashboardPage> {
     chartRepository: widget.chartRepository,
     receivablesRepository: widget.receivablesRepository,
     companyId: widget.company.company.id,
+    bookkeepingStartDate: widget.company.company.bookkeepingStartDate,
   );
 
   @override
@@ -62,6 +63,10 @@ class _DashboardPageState extends State<DashboardPage> {
       loading: _controller.loading,
       error: _controller.loadError,
       onRetry: _controller.retry,
+      onPreviousMonth: _controller.canGoPrevious
+          ? _controller.previousMonth
+          : null,
+      onNextMonth: _controller.canGoNext ? _controller.nextMonth : null,
     ),
   );
 }
@@ -74,6 +79,8 @@ class _DashboardView extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.onRetry,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
   });
   final CompanyContext company;
   final String? userName;
@@ -81,6 +88,8 @@ class _DashboardView extends StatelessWidget {
   final bool loading;
   final String? error;
   final VoidCallback onRetry;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
 
   String _caption(String ready) => loading
       ? 'Memuat data…'
@@ -135,7 +144,13 @@ class _DashboardView extends StatelessWidget {
           _BalanceCard(snapshot: s, loading: loading),
           const SizedBox(height: 28),
           const SectionHeading(title: 'Ringkasan keuangan'),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          _PeriodSelector(
+            label: s?.period ?? '',
+            onPrevious: loading || s == null ? null : onPreviousMonth,
+            onNext: loading || s == null ? null : onNextMonth,
+          ),
+          const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 620
@@ -716,5 +731,39 @@ class _QuickAction extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+class _PeriodSelector extends StatelessWidget {
+  const _PeriodSelector({
+    required this.label,
+    required this.onPrevious,
+    required this.onNext,
+  });
+  final String label;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      IconButton(
+        tooltip: 'Bulan sebelumnya',
+        onPressed: onPrevious,
+        icon: const Icon(Icons.chevron_left_rounded),
+      ),
+      Expanded(
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Bulan berikutnya',
+        onPressed: onNext,
+        icon: const Icon(Icons.chevron_right_rounded),
+      ),
+    ],
   );
 }

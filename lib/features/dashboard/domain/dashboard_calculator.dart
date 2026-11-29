@@ -28,6 +28,7 @@ abstract final class DashboardCalculator {
     required List<FinanceTransaction> transactions,
     required List<Receivable> receivables,
     required DateTime today,
+    DateTime? period,
     int recentLimit = 5,
   }) {
     final approved = [
@@ -41,8 +42,10 @@ abstract final class DashboardCalculator {
       approved,
     ).values.fold(0, (sum, value) => sum + value);
 
-    final year = today.year;
-    final month = today.month;
+    // Pemasukan, pengeluaran, dan grafik mengikuti [period] (default bulan
+    // berjalan); saldo kas dan piutang selalu posisi terkini.
+    final year = (period ?? today).year;
+    final month = (period ?? today).month;
     final lastDay = DateTime.utc(year, month + 1, 0).day;
     final inPeriod = [
       for (final tx in approved)

@@ -196,11 +196,12 @@ void main() {
       await receivables.dispose();
     });
 
-    DashboardController create() => DashboardController(
+    DashboardController create({DateTime? start}) => DashboardController(
       ledgerRepository: ledger,
       chartRepository: chart,
       receivablesRepository: receivables,
       companyId: 'c1',
+      bookkeepingStartDate: start,
       clock: () => today,
     );
 
@@ -229,5 +230,57 @@ void main() {
       expect(c.snapshot, isNotNull);
       c.dispose();
     });
+
+    test('pindah periode: mundur bisa, maju dibatasi bulan berjalan', () async {
+      final c = create();
+      await pumpEventQueue();
+      expect(c.canGoNext, isFalse);
+      c.nextMonth();
+      expect(c.snapshot!.period, 'November 2026');
+      c.previousMonth();
+      expect(c.snapshot!.period, 'Oktober 2026');
+      expect(c.snapshot!.income, 0);
+      expect(c.snapshot!.cashBalance, 400000);
+      expect(c.canGoNext, isTrue);
+      c.nextMonth();
+      expect(c.snapshot!.period, 'November 2026');
+      expect(c.snapshot!.income, 400000);
+      c.dispose();
+    });
+
+    test('tidak bisa mundur sebelum bulan mulai pembukuan', () async {
+      final c = create(start: DateTime(2026, 10, 15));
+      await pumpEventQueue();
+      expect(c.canGoPrevious, isTrue);
+      c.previousMonth();
+      expect(c.snapshot!.period, 'Oktober 2026');
+      expect(c.canGoPrevious, isFalse);
+      c.previousMonth();
+      expect(c.snapshot!.period, 'Oktober 2026');
+      c.dispose();
+    });
+  });
+
+  test('periode lain: arus kas bulan itu, saldo tetap terkini', () {
+    final s = DashboardCalculator.build(
+      accounts: defaultChartOfAccounts,
+      transactions: [
+        tx('okt', amount: 300000, date: DateTime.utc(2026, 10, 9)),
+        tx(
+          'nov',
+          type: TransactionType.income,
+          amount: 900000,
+          date: DateTime.utc(2026, 11, 2),
+        ),
+      ],
+      receivables: const [],
+      today: today,
+      period: DateTime(2026, 10),
+    );
+    expect(s.period, 'Oktober 2026');
+    expect(s.expense, 300000);
+    expect(s.income, 0);
+    expect(s.cashBalance, 600000);
+    expect(s.activity.last.label, '22–31');
   });
 }

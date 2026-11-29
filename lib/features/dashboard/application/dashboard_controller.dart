@@ -20,6 +20,7 @@ class DashboardController extends ChangeNotifier {
     required this.chartRepository,
     required this.receivablesRepository,
     required this.companyId,
+    this.bookkeepingStartDate,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     retry();
@@ -29,6 +30,9 @@ class DashboardController extends ChangeNotifier {
   final ChartOfAccountsRepository chartRepository;
   final ReceivablesRepository receivablesRepository;
   final String companyId;
+
+  /// Batas mundur periode: tidak bisa sebelum bulan mulai pembukuan.
+  final DateTime? bookkeepingStartDate;
   final DateTime Function() _clock;
 
   static const timeout = Duration(seconds: 25);
@@ -45,6 +49,45 @@ class DashboardController extends ChangeNotifier {
   bool loading = true;
   String? loadError;
   DashboardSnapshot? snapshot;
+
+  /// Bulan yang ditampilkan; null berarti bulan berjalan.
+  DateTime? _period;
+
+  DateTime get period {
+    final now = _clock();
+    return _period ?? DateTime(now.year, now.month);
+  }
+
+  /// Tidak boleh maju melewati bulan berjalan.
+  bool get canGoNext {
+    final now = _clock();
+    final p = period;
+    return p.year < now.year || (p.year == now.year && p.month < now.month);
+  }
+
+  bool get canGoPrevious {
+    final start = bookkeepingStartDate;
+    if (start == null) return true;
+    final p = period;
+    return p.year > start.year ||
+        (p.year == start.year && p.month > start.month);
+  }
+
+  void previousMonth() {
+    if (canGoPrevious) {
+      _setPeriod(DateTime(period.year, period.month - 1));
+    }
+  }
+
+  void nextMonth() {
+    if (canGoNext) _setPeriod(DateTime(period.year, period.month + 1));
+  }
+
+  void _setPeriod(DateTime value) {
+    _period = value;
+    _update();
+    _emit();
+  }
 
   void _emit() {
     if (!_disposed) notifyListeners();
@@ -124,6 +167,7 @@ class DashboardController extends ChangeNotifier {
       transactions: transactions,
       receivables: receivables,
       today: _clock(),
+      period: period,
     );
     _emit();
   }
