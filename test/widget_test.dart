@@ -1,5 +1,8 @@
 import 'support/fake_company_repository.dart';
 import 'support/fake_auth_repository.dart';
+import 'support/fake_chart_of_accounts_repository.dart';
+import 'support/fake_ledger_repository.dart';
+import 'support/fake_receivables_repository.dart';
 
 import 'package:finova/app/routes/app_destinations.dart';
 import 'package:finova/app/routes/app_router.dart';
@@ -30,10 +33,7 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(
-        find.text('Belum ada transaksi. Modul pencatatan belum tersedia.'),
-        findsOneWidget,
-      );
+      expect(find.text('Belum ada transaksi yang disetujui.'), findsOneWidget);
       expect(find.text('Pembayaran proyek website'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -97,9 +97,14 @@ void main() {
     tester,
   ) async {
     final auth = await readyAuth();
+    final receivables = FakeReceivablesRepository();
+    addTearDown(receivables.dispose);
     final router = createAppRouter(
       auth: auth,
       company: await readyCompany(auth),
+      chartRepository: FakeChartOfAccountsRepository(),
+      ledgerRepository: FakeLedgerRepository(),
+      receivablesRepository: receivables,
       initialLocation: '/reports',
     );
     addTearDown(router.dispose);

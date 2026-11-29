@@ -172,8 +172,14 @@ GoRouter createAppRouter({
                 final current = company.context;
                 if (current == null) return const SizedBox.shrink();
                 return DashboardPage(
+                  key: ValueKey(
+                    'home:${current.company.id}:${current.role.name}',
+                  ),
                   userName: auth.profile?.displayName,
                   company: current,
+                  ledgerRepository: glRepository,
+                  chartRepository: coaRepository,
+                  receivablesRepository: arRepository,
                 );
               },
             ),
