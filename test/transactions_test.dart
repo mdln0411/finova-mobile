@@ -22,6 +22,8 @@ TransactionDraft draft({
   String description = 'Beli ATK',
   String cash = '1100',
   String category = '5900',
+  String? receivableId,
+  String? payableId,
 }) => TransactionDraft(
   type: type,
   amount: amount,
@@ -29,6 +31,8 @@ TransactionDraft draft({
   description: description,
   cashAccountId: cash,
   categoryAccountId: category,
+  receivableId: receivableId,
+  payableId: payableId,
 );
 
 String? check(TransactionDraft value) => value.validate(
@@ -131,6 +135,25 @@ void main() {
       }
     },
   );
+
+  test('Codec menyimpan dan membaca payableId transaksi', () {
+    final values = TransactionCodec.draftValues(
+      draft(category: '2100', payableId: 'payable-1'),
+    );
+    expect(values['payableId'], 'payable-1');
+    final now = Timestamp.fromDate(DateTime.utc(2026, 3, 2));
+    final transaction = TransactionCodec.fromDocument('tx-payable', {
+      ...values,
+      'status': 'pending',
+      'createdBy': 'u1',
+      'createdAt': now,
+      'approvedBy': null,
+      'approvedAt': null,
+      'rejectReason': null,
+    });
+    expect(transaction.payableId, 'payable-1');
+    expect(transaction.toDraft().payableId, 'payable-1');
+  });
 
   test('Controller: filter status, pembuat hanya ubah pending, Finance tidak memutuskan', () async {
     final repo = FakeTransactionsRepository()

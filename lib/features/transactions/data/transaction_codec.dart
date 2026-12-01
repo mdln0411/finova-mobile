@@ -12,6 +12,7 @@ abstract final class TransactionCodec {
     'cashAccountId': draft.cashAccountId,
     'categoryAccountId': draft.categoryAccountId,
     if (draft.receivableId != null) 'receivableId': draft.receivableId,
+    if (draft.payableId != null) 'payableId': draft.payableId,
   };
 
   static FinanceTransaction fromDocument(String id, Map<String, dynamic> data) {
@@ -28,6 +29,7 @@ abstract final class TransactionCodec {
     final approvedBy = data['approvedBy'];
     final reason = data['rejectReason'];
     final receivableId = data['receivableId'];
+    final payableId = data['payableId'];
     if (type == null ||
         status == null ||
         amount is! int ||
@@ -38,6 +40,7 @@ abstract final class TransactionCodec {
         data['categoryAccountId'] is! String ||
         data['createdBy'] is! String ||
         (receivableId != null && receivableId is! String) ||
+        (payableId != null && payableId is! String) ||
         createdAt is! Timestamp ||
         (approvedAt != null && approvedAt is! Timestamp) ||
         (approvedBy != null && approvedBy is! String) ||
@@ -58,6 +61,7 @@ abstract final class TransactionCodec {
       createdBy: data['createdBy'] as String,
       createdAt: createdAt.toDate(),
       receivableId: receivableId as String?,
+      payableId: payableId as String?,
       approvedBy: approvedBy as String?,
       approvedAt: (approvedAt as Timestamp?)?.toDate(),
       rejectReason: reason as String?,

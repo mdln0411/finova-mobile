@@ -82,6 +82,8 @@ void main() {
               ? 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.'
               : destination == AppDestination.receivables
               ? 'Piutang'
+              : destination == AppDestination.payables
+              ? 'Utang'
               : 'Ruang untuk langkah berikutnya',
         ),
         findsOneWidget,

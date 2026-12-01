@@ -3,6 +3,7 @@ import 'fake_chart_of_accounts_repository.dart';
 import 'fake_transactions_repository.dart';
 import 'fake_ledger_repository.dart';
 import 'fake_receivables_repository.dart';
+import 'fake_payables_repository.dart';
 
 import 'dart:async';
 
@@ -151,7 +152,9 @@ Future<AuthController> readyAuth({FakeAuthRepository? repository}) async {
 
 Future<FinovaApp> authenticatedApp() async {
   final receivables = FakeReceivablesRepository();
+  final payables = FakePayablesRepository();
   addTearDown(receivables.dispose);
+  addTearDown(payables.dispose);
   return FinovaApp(
     authController: await readyAuth(),
     companyRepository: FakeCompanyRepository(),
@@ -159,5 +162,6 @@ Future<FinovaApp> authenticatedApp() async {
     transactionsRepository: FakeTransactionsRepository(),
     ledgerRepository: FakeLedgerRepository(),
     receivablesRepository: receivables,
+    payablesRepository: payables,
   );
 }

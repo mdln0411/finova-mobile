@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/utils/date_format.dart';
+import '../../../core/utils/rupiah.dart';
+import '../../auth/presentation/widgets/auth_layout.dart';
+import '../../chart_of_accounts/domain/chart_account.dart';
+import '../../transactions/domain/bill.dart';
+import '../../transactions/domain/finance_transaction.dart';
+import '../application/payables_controller.dart';
+import '../domain/payable.dart';
+
+class PayableFormPage extends StatefulWidget {
+  const PayableFormPage({
+    super.key,
+    required this.controller,
+    required this.bookkeepingStartDate,
+    required this.expenseAccounts,
+    this.existing,
+  });
+
+  final PayablesController controller;
+  final DateTime bookkeepingStartDate;
+  final List<ChartAccount> expenseAccounts;
+  final Payable? existing;
+
+  @override
+  State<PayableFormPage> createState() => _PayableFormPageState();
+}
+
+class _PayableFormPageState extends State<PayableFormPage> {
+  late final _id = widget.existing?.id ?? widget.controller.newPayableId();
+  late final _supplier = TextEditingController(
+    text: widget.existing?.supplierName ?? '',
+  );
+  late final _number = TextEditingController(
+    text: widget.existing?.number ?? '',
+  );
+  late final _amount = TextEditingController(
+    text: widget.existing?.amount.toString() ?? '',
+  );
+  late final _description = TextEditingController(
+    text: widget.existing?.description ?? '',
+  );
+  late String? _expenseAccountId = widget.existing?.expenseAccountId;
+  late DateTime _issueDate = widget.existing?.issueDate ?? _defaultDate;
+  late DateTime _dueDate = widget.existing?.dueDate ?? _issueDate;
+  String? _error;
+
+  @override
+  void dispose() {
+    _supplier.dispose();
+    _number.dispose();
+    _amount.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  DateTime get _defaultDate {
+    final today = dateOnly(DateTime.now());
+    final start = dateOnly(widget.bookkeepingStartDate);
+    return today.isBefore(start) ? start : today;
+  }
+
+  Future<void> _pickIssueDate() async {
+    final first = dateOnly(widget.bookkeepingStartDate);
+    final today = dateOnly(DateTime.now());
+    final last = today.isBefore(first) ? first : today;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _issueDate.isBefore(first)
+          ? first
+          : _issueDate.isAfter(last)
+          ? last
+          : _issueDate,
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked == null) return;
+    setState(() {
+      _issueDate = dateOnly(picked);
+      if (_dueDate.isBefore(_issueDate)) _dueDate = _issueDate;
+    });
+  }
+
+  Future<void> _pickDueDate() async {
+    final first = dateOnly(_issueDate);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dueDate.isBefore(first) ? first : _dueDate,
+      firstDate: first,
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (picked != null) setState(() => _dueDate = dateOnly(picked));
+  }
+
+  Future<void> _submit() async {
+    final existing = widget.existing;
+    final payable = Payable(
+      id: _id,
+      supplierName: _supplier.text.trim(),
+      number: _number.text.trim(),
+      amount: int.tryParse(_amount.text) ?? 0,
+      issueDate: _issueDate,
+      dueDate: _dueDate,
+      description: _description.text.trim(),
+      expenseAccountId: _expenseAccountId ?? '',
+      status: existing?.status ?? TransactionStatus.pending,
+      createdBy: existing?.createdBy ?? widget.controller.userId ?? '',
+      createdAt: existing?.createdAt ?? DateTime.now(),
+    );
+    final error = payable.validate(
+      accounts: widget.expenseAccounts,
+      bookkeepingStartDate: widget.bookkeepingStartDate,
+    );
+    setState(() => _error = error);
+    if (error != null) return;
+    final ok = existing == null
+        ? await widget.controller.create(payable)
+        : await widget.controller.update(existing, payable);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _error = widget.controller.actionError);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.existing == null ? 'Tambah utang' : 'Edit utang'),
+    ),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) {
+          final busy = widget.controller.busy;
+          final amount = int.tryParse(_amount.text);
+          return ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              if (_error != null) AuthMessage(message: _error!),
+              TextField(
+                controller: _supplier,
+                enabled: !busy,
+                maxLength: BillLimits.maxPartyName,
+                decoration: const InputDecoration(labelText: 'Nama pemasok'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _number,
+                enabled: !busy,
+                maxLength: BillLimits.maxNumber,
+                decoration: const InputDecoration(labelText: 'Nomor tagihan'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amount,
+                enabled: !busy,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(15),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'Jumlah (Rp)',
+                  helperText: amount == null ? null : formatRupiah(amount),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue:
+                    widget.expenseAccounts.any(
+                      (account) => account.code == _expenseAccountId,
+                    )
+                    ? _expenseAccountId
+                    : null,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Akun Beban'),
+                items: [
+                  for (final account in widget.expenseAccounts)
+                    DropdownMenuItem(
+                      value: account.code,
+                      child: Text('${account.code} · ${account.name}'),
+                    ),
+                ],
+                onChanged: busy
+                    ? null
+                    : (value) => setState(() => _expenseAccountId = value),
+              ),
+              if (widget.expenseAccounts.isEmpty) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Akun Beban belum tersedia. Minta Manager menyiapkan kategori akun.',
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: busy ? null : _pickIssueDate,
+                icon: const Icon(Icons.today_outlined),
+                label: Text('Tanggal tagihan: ${formatShortDate(_issueDate)}'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: busy ? null : _pickDueDate,
+                icon: const Icon(Icons.event_outlined),
+                label: Text('Jatuh tempo: ${formatShortDate(_dueDate)}'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _description,
+                enabled: !busy,
+                maxLength: TransactionLimits.maxDescription,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Keterangan',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: busy ? null : _submit,
+                child: Text(
+                  busy
+                      ? 'Menyimpan…'
+                      : widget.existing == null
+                      ? 'Ajukan utang'
+                      : 'Simpan perubahan',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Utang baru menunggu persetujuan Manager sebelum dapat dibayar.',
+                style: TextStyle(height: 1.5),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
