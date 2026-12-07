@@ -84,6 +84,8 @@ void main() {
               ? 'Piutang'
               : destination == AppDestination.payables
               ? 'Utang'
+              : destination == AppDestination.reports
+              ? 'Export PDF'
               : 'Ruang untuk langkah berikutnya',
         ),
         findsOneWidget,
