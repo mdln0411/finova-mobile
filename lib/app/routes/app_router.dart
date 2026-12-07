@@ -248,6 +248,8 @@ GoRouter createAppRouter({
                 company: current,
                 repository: glRepository,
                 chartRepository: coaRepository,
+                receivablesRepository: arRepository,
+                payablesRepository: apRepository,
               ),
             ),
           ),
