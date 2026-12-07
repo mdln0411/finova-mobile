@@ -5,6 +5,7 @@ import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accoun
 import 'package:finova/features/ledger/application/ledger_controller.dart';
 import 'package:finova/features/ledger/domain/ledger_calculator.dart';
 import 'package:finova/features/ledger/presentation/ledger_page.dart';
+import 'package:finova/features/payables/domain/payable.dart';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_chart_of_accounts_repository.dart';
 import 'support/fake_company_repository.dart';
 import 'support/fake_ledger_repository.dart';
+import 'support/fake_payables_repository.dart';
+import 'support/fake_receivables_repository.dart';
 
 ChartAccount account(String code) =>
     defaultChartOfAccounts.firstWhere((a) => a.code == code);
@@ -350,6 +353,76 @@ void main() {
       expect(
         controller.ledgerFor(defaultChartOfAccounts)!.closingBalance,
         500000,
+      );
+    },
+  );
+
+  test(
+    'LedgerController menyertakan piutang dan utang yang disetujui',
+    () async {
+      final receivables = FakeReceivablesRepository()
+        ..items = [
+          Receivable(
+            id: 'r1',
+            customerName: 'Pelanggan',
+            number: 'INV-1',
+            amount: 800000,
+            issueDate: DateTime.utc(2026, 3, 1),
+            dueDate: DateTime.utc(2026, 3, 31),
+            description: 'Jasa',
+            revenueAccountId: '4100',
+            status: TransactionStatus.approved,
+            createdBy: 'u',
+            createdAt: DateTime.utc(2026, 3, 1),
+          ),
+        ];
+      final payables = FakePayablesRepository()
+        ..items = [
+          Payable(
+            id: 'p1',
+            supplierName: 'Pemasok',
+            number: 'BILL-1',
+            amount: 250000,
+            issueDate: DateTime.utc(2026, 3, 2),
+            dueDate: DateTime.utc(2026, 3, 31),
+            description: 'Bahan',
+            expenseAccountId: '5900',
+            status: TransactionStatus.approved,
+            createdBy: 'u',
+            createdAt: DateTime.utc(2026, 3, 2),
+          ),
+          Payable(
+            id: 'p2',
+            supplierName: 'Pemasok',
+            number: 'BILL-2',
+            amount: 999,
+            issueDate: DateTime.utc(2026, 3, 2),
+            dueDate: DateTime.utc(2026, 3, 31),
+            description: 'Belum disetujui',
+            expenseAccountId: '5900',
+            status: TransactionStatus.pending,
+            createdBy: 'u',
+            createdAt: DateTime.utc(2026, 3, 2),
+          ),
+        ];
+      final controller = LedgerController(
+        FakeLedgerRepository(),
+        companyId: 'c1',
+        receivablesRepository: receivables,
+        payablesRepository: payables,
+      );
+      addTearDown(controller.dispose);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.loading, isFalse);
+      final balances = controller.balancesFor(defaultChartOfAccounts);
+      expect(balances[receivableAccountCode], 800000);
+      expect(balances[payableAccountCode], 250000);
+      expect(balances['4100'], 800000);
+      expect(balances['5900'], 250000);
+      controller.selectAccount(payableAccountCode);
+      expect(
+        controller.ledgerFor(defaultChartOfAccounts)!.entries,
+        hasLength(1),
       );
     },
   );

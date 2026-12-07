@@ -8,6 +8,8 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
+import '../../payables/domain/payables_repository.dart';
+import '../../receivables/domain/receivables_repository.dart';
 import '../application/ledger_controller.dart';
 import '../domain/ledger_calculator.dart';
 import '../domain/ledger_repository.dart';
@@ -19,10 +21,14 @@ class LedgerPage extends StatefulWidget {
     required this.company,
     required this.repository,
     required this.chartRepository,
+    this.receivablesRepository,
+    this.payablesRepository,
   });
   final CompanyContext company;
   final LedgerRepository repository;
   final ChartOfAccountsRepository chartRepository;
+  final ReceivablesRepository? receivablesRepository;
+  final PayablesRepository? payablesRepository;
   @override
   State<LedgerPage> createState() => _LedgerPageState();
 }
@@ -31,6 +37,8 @@ class _LedgerPageState extends State<LedgerPage> {
   late final _ledger = LedgerController(
     widget.repository,
     companyId: widget.company.company.id,
+    receivablesRepository: widget.receivablesRepository,
+    payablesRepository: widget.payablesRepository,
   );
   late final _accounts = ChartOfAccountsController(
     widget.chartRepository,
@@ -89,7 +97,8 @@ class _LedgerPageState extends State<LedgerPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Mutasi per akun dari transaksi yang sudah disetujui Manager.',
+            'Mutasi per akun dari transaksi, piutang, dan utang yang sudah '
+            'disetujui Manager.',
             style: TextStyle(color: AppColors.muted, height: 1.5),
           ),
           const SizedBox(height: 20),
