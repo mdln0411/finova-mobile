@@ -1,7 +1,9 @@
 import '../../../core/utils/date_format.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../ledger/domain/ledger_calculator.dart';
+import '../../payables/domain/payable.dart';
 import '../../receivables/domain/receivable.dart';
+import '../../transactions/domain/bill.dart';
 import '../../transactions/domain/finance_transaction.dart';
 import 'dashboard_snapshot.dart';
 
@@ -27,6 +29,7 @@ abstract final class DashboardCalculator {
     required List<ChartAccount> accounts,
     required List<FinanceTransaction> transactions,
     required List<Receivable> receivables,
+    List<Payable> payables = const [],
     required DateTime today,
     int recentLimit = 5,
   }) {
@@ -68,15 +71,22 @@ abstract final class DashboardCalculator {
         }(),
     ];
 
-    var receivableTotal = 0;
-    var receivableCount = 0;
-    for (final r in receivables) {
-      if (!r.isApproved) continue;
-      final remaining = r.settlement(approved).remaining;
-      if (remaining == 0) continue;
-      receivableTotal += remaining;
-      receivableCount++;
+    /// Total dan jumlah tagihan disetujui yang masih punya sisa.
+    (int, int) outstanding(Iterable<Bill> bills) {
+      var sum = 0;
+      var count = 0;
+      for (final bill in bills) {
+        if (!bill.isApproved) continue;
+        final remaining = bill.settlement(approved).remaining;
+        if (remaining == 0) continue;
+        sum += remaining;
+        count++;
+      }
+      return (sum, count);
     }
+
+    final (receivableTotal, receivableCount) = outstanding(receivables);
+    final (payableTotal, payableCount) = outstanding(payables);
 
     final names = {for (final a in accounts) a.code: a.name};
     final recent = [...approved]
@@ -93,6 +103,8 @@ abstract final class DashboardCalculator {
       expense: total(inPeriod, TransactionType.expense),
       receivables: receivableTotal,
       receivableCount: receivableCount,
+      payables: payableTotal,
+      payableCount: payableCount,
       activity: inPeriod.isEmpty ? const [] : activity,
       recentTransactions: [
         for (final tx in recent.take(recentLimit))

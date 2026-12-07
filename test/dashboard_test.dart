@@ -2,6 +2,7 @@ import 'package:finova/features/chart_of_accounts/domain/chart_account.dart';
 import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accounts.dart';
 import 'package:finova/features/dashboard/application/dashboard_controller.dart';
 import 'package:finova/features/dashboard/domain/dashboard_calculator.dart';
+import 'package:finova/features/payables/domain/payable.dart';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,49 @@ void main() {
     expect(s.expense, 0);
     expect(s.activity, isEmpty);
     expect(s.recentTransactions, isEmpty);
+  });
+
+  test('sisa utang disetujui dihitung, pending dan lunas diabaikan', () {
+    Payable bill(String id, int amount, TransactionStatus status) => Payable(
+      id: id,
+      supplierName: 'Pemasok',
+      number: 'BILL-$id',
+      amount: amount,
+      issueDate: DateTime.utc(2026, 11, 1),
+      dueDate: DateTime.utc(2026, 11, 30),
+      description: 'Bahan',
+      expenseAccountId: '5900',
+      status: status,
+      createdBy: 'test-user',
+      createdAt: DateTime.utc(2026, 11, 1),
+    );
+    FinanceTransaction pay(String id, String payableId, int amount) =>
+        FinanceTransaction(
+          id: id,
+          type: TransactionType.expense,
+          amount: amount,
+          date: DateTime.utc(2026, 11, 5),
+          description: 'Bayar',
+          cashAccountId: '1100',
+          categoryAccountId: payableAccountCode,
+          payableId: payableId,
+          status: TransactionStatus.approved,
+          createdBy: 'test-user',
+          createdAt: DateTime.utc(2026, 11, 5),
+        );
+    final s = DashboardCalculator.build(
+      accounts: defaultChartOfAccounts,
+      transactions: [pay('t1', 'a', 100000), pay('t2', 'b', 200000)],
+      receivables: const [],
+      payables: [
+        bill('a', 300000, TransactionStatus.approved),
+        bill('b', 200000, TransactionStatus.approved),
+        bill('c', 999, TransactionStatus.pending),
+      ],
+      today: today,
+    );
+    expect(s.payables, 200000);
+    expect(s.payableCount, 1);
   });
 
   test('tanpa akun Kas/Bank, saldo ditandai belum tersedia', () {

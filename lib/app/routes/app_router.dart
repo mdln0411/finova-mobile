@@ -184,6 +184,7 @@ GoRouter createAppRouter({
                   ledgerRepository: glRepository,
                   chartRepository: coaRepository,
                   receivablesRepository: arRepository,
+                  payablesRepository: apRepository,
                 );
               },
             ),
