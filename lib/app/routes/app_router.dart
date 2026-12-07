@@ -278,7 +278,16 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: '/reports',
-            builder: (context, state) => const ReportsPage(),
+            builder: (context, state) => companyScoped(
+              (current) => ReportsPage(
+                key: ValueKey('rp:${current.company.id}'),
+                company: current,
+                ledgerRepository: glRepository,
+                chartRepository: coaRepository,
+                receivablesRepository: arRepository,
+                payablesRepository: apRepository,
+              ),
+            ),
           ),
           GoRoute(
             path: '/settings',
