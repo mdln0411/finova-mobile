@@ -10,6 +10,7 @@ import '../application/dashboard_controller.dart';
 import '../../company/domain/company.dart';
 import '../../company/presentation/company_form_page.dart';
 import '../../ledger/domain/ledger_repository.dart';
+import '../../payables/domain/payables_repository.dart';
 import '../../receivables/domain/receivables_repository.dart';
 import '../domain/dashboard_snapshot.dart';
 import 'widgets/activity_chart.dart';
@@ -17,7 +18,7 @@ import 'widgets/dashboard_panel.dart';
 import 'widgets/recent_transaction_tile.dart';
 import 'widgets/summary_card.dart';
 
-/// Beranda: saldo kas, arus kas bulan berjalan, piutang, dan transaksi
+/// Beranda: saldo kas, arus kas bulan berjalan, piutang, utang, dan transaksi
 /// terbaru. Semua dihitung di memori dari transaksi `approved`.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
@@ -26,12 +27,14 @@ class DashboardPage extends StatefulWidget {
     required this.ledgerRepository,
     required this.chartRepository,
     required this.receivablesRepository,
+    this.payablesRepository,
     this.userName,
   });
   final CompanyContext company;
   final LedgerRepository ledgerRepository;
   final ChartOfAccountsRepository chartRepository;
   final ReceivablesRepository receivablesRepository;
+  final PayablesRepository? payablesRepository;
   final String? userName;
 
   @override
@@ -43,6 +46,7 @@ class _DashboardPageState extends State<DashboardPage> {
     ledgerRepository: widget.ledgerRepository,
     chartRepository: widget.chartRepository,
     receivablesRepository: widget.receivablesRepository,
+    payablesRepository: widget.payablesRepository,
     companyId: widget.company.company.id,
   );
 
@@ -192,10 +196,15 @@ class _DashboardView extends StatelessWidget {
                     width: width,
                     child: SummaryCard(
                       label: 'Utang',
-                      amount: null,
-                      caption: 'Modul utang belum tersedia',
+                      amount: s?.payables,
+                      loading: loading,
+                      caption: _caption(
+                        s == null || s.payableCount == 0
+                            ? 'Semua utang lunas'
+                            : '${s.payableCount} utang belum lunas',
+                      ),
                       icon: Icons.call_made_rounded,
-                      accent: AppColors.muted,
+                      accent: const Color(0xFFC2410C),
                       onTap: () => context.push('/payables'),
                     ),
                   ),

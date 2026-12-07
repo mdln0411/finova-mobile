@@ -1,7 +1,7 @@
 import '../../transactions/domain/finance_transaction.dart';
 
 /// Ringkasan dashboard. Semua nominal integer Rupiah. Saldo dan arus kas
-/// hanya dari transaksi `approved`; piutang disajikan terpisah dari arus kas.
+/// hanya dari transaksi `approved`; piutang dan utang disajikan terpisah dari arus kas.
 class DashboardSnapshot {
   const DashboardSnapshot({
     required this.period,
@@ -11,6 +11,8 @@ class DashboardSnapshot {
     required this.expense,
     required this.receivables,
     required this.receivableCount,
+    this.payables = 0,
+    this.payableCount = 0,
     required this.activity,
     required this.recentTransactions,
   });
@@ -29,6 +31,10 @@ class DashboardSnapshot {
   /// Sisa piutang disetujui yang belum lunas.
   final int receivables;
   final int receivableCount;
+
+  /// Sisa utang disetujui yang belum lunas.
+  final int payables;
+  final int payableCount;
 
   /// Arus kas per minggu pada [period].
   final List<CashActivity> activity;

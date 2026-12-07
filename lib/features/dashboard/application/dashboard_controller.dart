@@ -5,13 +5,15 @@ import 'package:flutter/foundation.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../ledger/domain/ledger_repository.dart';
+import '../../payables/domain/payable.dart';
+import '../../payables/domain/payables_repository.dart';
 import '../../receivables/domain/receivable.dart';
 import '../../receivables/domain/receivables_repository.dart';
 import '../../transactions/domain/finance_transaction.dart';
 import '../domain/dashboard_calculator.dart';
 import '../domain/dashboard_snapshot.dart';
 
-/// Memuat transaksi approved, akun COA, dan piutang, lalu menyusun
+/// Memuat transaksi approved, akun COA, piutang, dan utang, lalu menyusun
 /// [DashboardSnapshot]. Gagal di satu sumber membuat dashboard menampilkan
 /// pesan dan tombol coba lagi, bukan crash.
 class DashboardController extends ChangeNotifier {
@@ -19,6 +21,7 @@ class DashboardController extends ChangeNotifier {
     required this.ledgerRepository,
     required this.chartRepository,
     required this.receivablesRepository,
+    this.payablesRepository,
     required this.companyId,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
@@ -28,6 +31,7 @@ class DashboardController extends ChangeNotifier {
   final LedgerRepository ledgerRepository;
   final ChartOfAccountsRepository chartRepository;
   final ReceivablesRepository receivablesRepository;
+  final PayablesRepository? payablesRepository;
   final String companyId;
   final DateTime Function() _clock;
 
@@ -41,6 +45,7 @@ class DashboardController extends ChangeNotifier {
   List<FinanceTransaction>? _transactions;
   List<ChartAccount>? _accounts;
   List<Receivable>? _receivables;
+  List<Payable>? _payables;
 
   bool loading = true;
   String? loadError;
@@ -63,6 +68,8 @@ class DashboardController extends ChangeNotifier {
     _transactions = null;
     _accounts = null;
     _receivables = null;
+    // Tanpa repository utang, dashboard tetap jalan dengan utang kosong.
+    _payables = payablesRepository == null ? const [] : null;
     snapshot = null;
     loading = true;
     loadError = null;
@@ -107,6 +114,10 @@ class DashboardController extends ChangeNotifier {
       () => receivablesRepository.watchReceivables(companyId),
       (v) => _receivables = v,
     );
+    final ap = payablesRepository;
+    if (ap != null) {
+      listen(() => ap.watchPayables(companyId), (v) => _payables = v);
+    }
   }
 
   void _update() {
@@ -114,7 +125,11 @@ class DashboardController extends ChangeNotifier {
     final transactions = _transactions;
     final accounts = _accounts;
     final receivables = _receivables;
-    if (transactions == null || accounts == null || receivables == null) {
+    final payables = _payables;
+    if (transactions == null ||
+        accounts == null ||
+        receivables == null ||
+        payables == null) {
       return;
     }
     _timer?.cancel();
@@ -123,6 +138,7 @@ class DashboardController extends ChangeNotifier {
       accounts: accounts,
       transactions: transactions,
       receivables: receivables,
+      payables: payables,
       today: _clock(),
     );
     _emit();
