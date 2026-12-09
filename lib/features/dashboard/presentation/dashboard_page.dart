@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../application/dashboard_controller.dart';
@@ -70,6 +71,9 @@ class _DashboardPageState extends State<DashboardPage> {
   );
 }
 
+/// Jeda muncul bertahap per bagian.
+Duration _step(int i) => Duration(milliseconds: 70 * i);
+
 class _DashboardView extends StatelessWidget {
   const _DashboardView({
     required this.company,
@@ -95,36 +99,24 @@ class _DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = snapshot;
+    final narrow =
+        MediaQuery.textScalerOf(context).scale(1) > 1.4 ||
+        MediaQuery.sizeOf(context).width < 300;
     return SingleChildScrollView(
       key: const PageStorageKey('dashboard'),
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Header(company: company),
-          const SizedBox(height: 28),
-          Text(
-            'Halo, ${userName ?? 'Pengguna Finova'} 👋',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.6),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Mari lihat kabar keuangan bisnis Anda.',
-            style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Pill(icon: Icons.verified_user_outlined, label: 'Pembukuan IDR'),
-              Text(
-                '${company.role.label} · Anggota aktif',
-                style: const TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-            ],
+          FadeSlideIn(child: _Header(company: company)),
+          const SizedBox(height: 20),
+          FadeSlideIn(
+            delay: _step(1),
+            child: _Greeting(
+              name: userName ?? 'Pengguna Finova',
+              role: company.role.label,
+              compact: narrow,
+            ),
           ),
           if (error != null) ...[
             const SizedBox(height: 16),
@@ -136,162 +128,124 @@ class _DashboardView extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 18),
-          _BalanceCard(snapshot: s, loading: loading),
-          const SizedBox(height: 28),
-          const SectionHeading(title: 'Ringkasan keuangan'),
+          FadeSlideIn(
+            delay: _step(2),
+            child: _BalanceCard(snapshot: s, loading: loading),
+          ),
+          const SizedBox(height: 26),
+          FadeSlideIn(
+            delay: _step(3),
+            child: const _SectionTitle(emoji: '✨', title: 'Ringkasan keuangan'),
+          ),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 620
                   ? 4
-                  : (constraints.maxWidth < 280 ||
-                            MediaQuery.textScalerOf(context).scale(1) > 1.4
-                        ? 1
-                        : 2);
+                  : (constraints.maxWidth < 280 || narrow ? 1 : 2);
               final width =
                   (constraints.maxWidth - (columns - 1) * 12) / columns;
+              final cards = [
+                SummaryCard(
+                  label: 'Pemasukan',
+                  amount: s?.income,
+                  loading: loading,
+                  caption: _caption(s?.period ?? ''),
+                  icon: Icons.south_west_rounded,
+                  accent: AppColors.mint,
+                ),
+                SummaryCard(
+                  label: 'Pengeluaran',
+                  amount: s?.expense,
+                  loading: loading,
+                  caption: _caption(s?.period ?? ''),
+                  icon: Icons.north_east_rounded,
+                  accent: AppColors.pink,
+                ),
+                SummaryCard(
+                  label: 'Piutang',
+                  amount: s?.receivables,
+                  loading: loading,
+                  caption: _caption(
+                    s == null || s.receivableCount == 0
+                        ? 'Semua tagihan lunas'
+                        : '${s.receivableCount} tagihan belum lunas',
+                  ),
+                  icon: Icons.call_received_rounded,
+                  accent: AppColors.purple,
+                  onTap: () => context.push('/receivables'),
+                ),
+                SummaryCard(
+                  label: 'Utang',
+                  amount: s?.payables,
+                  loading: loading,
+                  caption: _caption(
+                    s == null || s.payableCount == 0
+                        ? 'Semua utang lunas'
+                        : '${s.payableCount} utang belum lunas',
+                  ),
+                  icon: Icons.call_made_rounded,
+                  accent: AppColors.orange,
+                  onTap: () => context.push('/payables'),
+                ),
+              ];
               return Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  SizedBox(
-                    width: width,
-                    child: SummaryCard(
-                      label: 'Pemasukan',
-                      amount: s?.income,
-                      loading: loading,
-                      caption: _caption(s?.period ?? ''),
-                      icon: Icons.south_west_rounded,
-                      accent: AppColors.primary,
+                  for (final (i, card) in cards.indexed)
+                    SizedBox(
+                      width: width,
+                      child: FadeSlideIn(delay: _step(4 + i), child: card),
                     ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: SummaryCard(
-                      label: 'Pengeluaran',
-                      amount: s?.expense,
-                      loading: loading,
-                      caption: _caption(s?.period ?? ''),
-                      icon: Icons.north_east_rounded,
-                      accent: AppColors.pink,
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: SummaryCard(
-                      label: 'Piutang',
-                      amount: s?.receivables,
-                      loading: loading,
-                      caption: _caption(
-                        s == null || s.receivableCount == 0
-                            ? 'Semua tagihan lunas'
-                            : '${s.receivableCount} tagihan belum lunas',
-                      ),
-                      icon: Icons.call_received_rounded,
-                      accent: const Color(0xFFB7791F),
-                      onTap: () => context.push('/receivables'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: SummaryCard(
-                      label: 'Utang',
-                      amount: s?.payables,
-                      loading: loading,
-                      caption: _caption(
-                        s == null || s.payableCount == 0
-                            ? 'Semua utang lunas'
-                            : '${s.payableCount} utang belum lunas',
-                      ),
-                      icon: Icons.call_made_rounded,
-                      accent: const Color(0xFFC2410C),
-                      onTap: () => context.push('/payables'),
-                    ),
-                  ),
                 ],
               );
             },
           ),
-          const SizedBox(height: 28),
-          SectionHeading(
-            title: 'Aktivitas keuangan',
-            action: 'Laporan',
-            onTap: () => context.push('/reports'),
+          const SizedBox(height: 26),
+          FadeSlideIn(
+            delay: _step(8),
+            child: const _SectionTitle(emoji: '🚀', title: 'Akses cepat'),
           ),
-          const SizedBox(height: 8),
-          ActivityChart(
-            activity: s?.activity ?? const [],
-            period: s?.period,
-            loading: loading,
-          ),
-          const SizedBox(height: 28),
-          const SectionHeading(title: 'Akses cepat'),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns =
-                  constraints.maxWidth < 280 ||
-                      MediaQuery.textScalerOf(context).scale(1) > 1.4
-                  ? 2
-                  : 4;
-              final width =
-                  (constraints.maxWidth - (columns - 1) * 10) / columns;
-              Widget tile(
-                String label,
-                IconData icon,
-                Color color,
-                VoidCallback onTap,
-              ) => SizedBox(
-                width: width,
-                child: _QuickAction(
-                  label: label,
-                  icon: icon,
-                  color: color,
-                  onTap: onTap,
-                ),
-              );
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  tile(
-                    'Kas & Bank',
-                    Icons.account_balance_wallet_outlined,
-                    AppColors.primary,
-                    () => context.push('/accounts'),
-                  ),
-                  tile(
-                    'Piutang',
-                    Icons.call_received_rounded,
-                    const Color(0xFFB7791F),
-                    () => context.push('/receivables'),
-                  ),
-                  tile(
-                    'Utang',
-                    Icons.call_made_rounded,
-                    AppColors.pink,
-                    () => context.push('/payables'),
-                  ),
-                  tile(
-                    'Semua menu',
-                    Icons.grid_view_rounded,
-                    AppColors.muted,
-                    () => context.go('/menu'),
-                  ),
-                ],
-              );
-            },
+          FadeSlideIn(
+            delay: _step(9),
+            child: _QuickActions(compact: narrow),
           ),
-          const SizedBox(height: 28),
-          SectionHeading(
-            title: 'Transaksi terbaru',
-            action: 'Lihat semua',
-            onTap: () => context.go('/transactions'),
+          const SizedBox(height: 26),
+          FadeSlideIn(
+            delay: _step(10),
+            child: SectionHeading(
+              title: '📊 Aktivitas keuangan',
+              action: 'Laporan',
+              onTap: () => context.push('/reports'),
+            ),
           ),
           const SizedBox(height: 8),
-          DashboardPanel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: _RecentList(snapshot: s, loading: loading, error: error),
+          FadeSlideIn(
+            delay: _step(11),
+            child: ActivityChart(
+              activity: s?.activity ?? const [],
+              period: s?.period,
+              loading: loading,
+            ),
+          ),
+          const SizedBox(height: 26),
+          FadeSlideIn(
+            delay: _step(12),
+            child: SectionHeading(
+              title: 'Transaksi terbaru',
+              action: 'Lihat semua',
+              onTap: () => context.go('/transactions'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FadeSlideIn(
+            delay: _step(13),
+            child: DashboardPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: _RecentList(snapshot: s, loading: loading, error: error),
+            ),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -303,6 +257,19 @@ class _DashboardView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.emoji, required this.title});
+  final String emoji;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    '$emoji  $title',
+    style: Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontWeight: FontWeight.w800),
+  );
 }
 
 class _RecentList extends StatelessWidget {
@@ -346,27 +313,21 @@ class _RecentList extends StatelessWidget {
     final items = snapshot?.recentTransactions ?? const [];
     if (items.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
         child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.receipt_long_outlined,
-                color: AppColors.muted,
-              ),
-            ),
+            const FinovaMascot(size: 64, wave: false),
             const SizedBox(height: 10),
             Text(
               error != null
                   ? 'Transaksi belum dapat dimuat.'
                   : 'Belum ada transaksi yang disetujui.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -376,7 +337,11 @@ class _RecentList extends StatelessWidget {
       children: [
         for (final (i, tx) in items.indexed) ...[
           if (i > 0) const Divider(height: 1, color: AppColors.border),
-          RecentTransactionTile(transaction: tx),
+          FadeSlideIn(
+            delay: _step(i),
+            offset: 12,
+            child: RecentTransactionTile(transaction: tx),
+          ),
         ],
       ],
     );
@@ -391,73 +356,164 @@ class _Header extends StatelessWidget {
     children: [
       DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: dashboardShadow,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: softShadow(),
         ),
-        child: CompanyLogo(svg: company.company.logoSvg, size: 40),
+        child: CompanyLogo(svg: company.company.logoSvg, size: 42),
       ),
       const SizedBox(width: 12),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'finova',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1,
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: AppColors.heroGradient.createShader,
+              child: const Text(
+                'finova',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
+                ),
               ),
             ),
             Text(
               company.company.name,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ],
         ),
       ),
-      DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: dashboardShadow,
-        ),
-        child: IconButton.filled(
-          tooltip: 'Pengaturan',
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.text,
+      Bouncy(
+        onTap: () => context.push('/settings'),
+        child: Tooltip(
+          message: 'Pengaturan',
+          child: Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: softShadow(),
+            ),
+            child: const Icon(
+              Icons.settings_rounded,
+              size: 21,
+              color: AppColors.primary,
+            ),
           ),
-          onPressed: () => context.push('/settings'),
-          icon: const Icon(Icons.tune_rounded, size: 21),
         ),
       ),
     ],
   );
 }
 
+/// Kartu sapaan dengan maskot Novi yang melambai.
+class _Greeting extends StatelessWidget {
+  const _Greeting({
+    required this.name,
+    required this.role,
+    required this.compact,
+  });
+  final String name;
+  final String role;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Halo, $name 👋',
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.4),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Yuk, intip kabar keuangan bisnismu hari ini!',
+          style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const _Pill(
+              icon: Icons.verified_rounded,
+              label: 'Pembukuan IDR',
+              color: AppColors.mint,
+            ),
+            Text(
+              '$role · Anggota aktif',
+              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ],
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: softShadow(),
+      ),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const FinovaMascot(size: 52),
+                const SizedBox(height: 8),
+                text,
+              ],
+            )
+          : Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.soft(AppColors.yellow, .22),
+                    shape: BoxShape.circle,
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  child: const FinovaMascot(size: 62),
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: text),
+              ],
+            ),
+    );
+  }
+}
+
 class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.label});
+  const _Pill({required this.icon, required this.label, required this.color});
   final IconData icon;
   final String label;
+  final Color color;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: AppColors.primary.withValues(alpha: .08),
+      color: color.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.primary),
-        const SizedBox(width: 6),
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 5),
         Flexible(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+              color: Color.lerp(color, AppColors.text, .3),
             ),
           ),
         ),
@@ -471,8 +527,7 @@ class _BalanceCard extends StatelessWidget {
   final DashboardSnapshot? snapshot;
   final bool loading;
 
-  static const _deep = Color(0xFF1E3A8A);
-  static const _radius = 26.0;
+  static const _radius = 30.0;
 
   String get _note => loading
       ? 'Memuat saldo kas & bank…'
@@ -486,26 +541,21 @@ class _BalanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = snapshot;
     final showAmount = s != null && s.hasCashAccounts;
+    final amountStyle = Theme.of(context).textTheme.headlineLarge?.copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.w900,
+      letterSpacing: -1,
+    );
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_radius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF3B82F6), AppColors.primary, _deep],
-          stops: [0, .45, 1],
-        ),
+        gradient: AppColors.heroGradient,
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: .32),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
-          ),
-          BoxShadow(
-            color: _deep.withValues(alpha: .18),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: AppColors.primary.withValues(alpha: .38),
+            blurRadius: 30,
+            offset: const Offset(0, 16),
           ),
         ],
       ),
@@ -513,17 +563,54 @@ class _BalanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(_radius),
         child: Stack(
           children: [
-            // Lingkaran dekoratif untuk kedalaman.
-            Positioned(
-              right: -40,
-              top: -50,
-              child: _Glow(size: 170, alpha: .12),
+            // Bentuk-bentuk dekoratif: gelembung, koin, dan kilau.
+            const Positioned(
+              right: -46,
+              top: -56,
+              child: _Bubble(size: 180, alpha: .14),
+            ),
+            const Positioned(
+              left: -30,
+              bottom: -60,
+              child: _Bubble(size: 130, alpha: .08),
             ),
             Positioned(
-              right: 40,
-              bottom: -70,
-              child: _Glow(size: 140, alpha: .08),
+              right: 22,
+              bottom: 18,
+              child: Transform.rotate(
+                angle: -.25,
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.yellow,
+                    border: Border.all(
+                      color: const Color(0xFFFFE27A),
+                      width: 4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .15),
+                        blurRadius: 10,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'Rp',
+                    style: TextStyle(
+                      color: Color(0xFF9A6A00),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
             ),
+            const Positioned(right: 90, top: 20, child: _Sparkle(size: 14)),
+            const Positioned(right: 30, top: 70, child: _Sparkle(size: 9)),
             Padding(
               padding: const EdgeInsets.all(22),
               child: Column(
@@ -534,11 +621,11 @@ class _BalanceCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .16),
-                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.white.withValues(alpha: .2),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(
-                          Icons.account_balance_wallet_outlined,
+                          Icons.account_balance_wallet_rounded,
                           color: Colors.white,
                           size: 18,
                         ),
@@ -550,72 +637,61 @@ class _BalanceCard extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                      ),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: AppColors.yellow,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.yellow.withValues(alpha: .6),
-                              blurRadius: 8,
-                            ),
-                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   if (loading)
                     SkeletonBox(
                       width: 200,
                       height: 34,
-                      color: Colors.white.withValues(alpha: .18),
+                      color: Colors.white.withValues(alpha: .2),
                     )
                   else
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        showAmount ? formatRupiah(s.cashBalance) : '—',
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -1,
-                            ),
-                      ),
+                      child: showAmount
+                          ? CountUpRupiah(
+                              amount: s.cashBalance,
+                              style: amountStyle,
+                              duration: const Duration(milliseconds: 1200),
+                            )
+                          : Text('—', style: amountStyle),
                     ),
                   const SizedBox(height: 6),
                   Text(
                     _note,
                     style: const TextStyle(
-                      color: Color(0xFFDBEAFE),
+                      color: Color(0xFFE0E7FF),
                       fontSize: 11,
                       height: 1.5,
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      _FlowChip(
-                        icon: Icons.south_west_rounded,
-                        label: 'Masuk bulan ini',
-                        amount: s?.income,
-                      ),
-                      _FlowChip(
-                        icon: Icons.north_east_rounded,
-                        label: 'Keluar bulan ini',
-                        amount: s?.expense,
-                      ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.only(right: 56),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _FlowChip(
+                          icon: Icons.south_west_rounded,
+                          color: AppColors.mint,
+                          label: 'Masuk bulan ini',
+                          amount: s?.income,
+                        ),
+                        _FlowChip(
+                          icon: Icons.north_east_rounded,
+                          color: AppColors.pink,
+                          label: 'Keluar bulan ini',
+                          amount: s?.expense,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -627,8 +703,8 @@ class _BalanceCard extends StatelessWidget {
   }
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.alpha});
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.size, required this.alpha});
   final double size;
   final double alpha;
   @override
@@ -642,27 +718,45 @@ class _Glow extends StatelessWidget {
   );
 }
 
+/// Bintang kilau.
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({required this.size});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.auto_awesome,
+    size: size,
+    color: Colors.white.withValues(alpha: .8),
+  );
+}
+
 class _FlowChip extends StatelessWidget {
   const _FlowChip({
     required this.icon,
+    required this.color,
     required this.label,
     required this.amount,
   });
   final IconData icon;
+  final Color color;
   final String label;
   final int? amount;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .13),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.white.withValues(alpha: .18)),
+      color: Colors.white.withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white.withValues(alpha: .22)),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: Colors.white),
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          child: Icon(icon, size: 13, color: Colors.white),
+        ),
         const SizedBox(width: 8),
         Flexible(
           child: Column(
@@ -670,7 +764,7 @@ class _FlowChip extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 10),
+                style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 10),
               ),
               const SizedBox(height: 2),
               Text(
@@ -678,7 +772,7 @@ class _FlowChip extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -686,6 +780,61 @@ class _FlowChip extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.compact});
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = constraints.maxWidth < 280 || compact ? 2 : 4;
+      final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+      final actions = [
+        (
+          'Kas & Bank',
+          Icons.account_balance_wallet_rounded,
+          AppColors.primary,
+          () => context.push('/accounts'),
+        ),
+        (
+          'Piutang',
+          Icons.call_received_rounded,
+          AppColors.purple,
+          () => context.push('/receivables'),
+        ),
+        (
+          'Utang',
+          Icons.call_made_rounded,
+          AppColors.orange,
+          () => context.push('/payables'),
+        ),
+        (
+          'Semua menu',
+          Icons.apps_rounded,
+          AppColors.pink,
+          () => context.go('/menu'),
+        ),
+      ];
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final (label, icon, color, onTap) in actions)
+            SizedBox(
+              width: width,
+              child: _QuickAction(
+                label: label,
+                icon: icon,
+                color: color,
+                onTap: onTap,
+              ),
+            ),
+        ],
+      );
+    },
   );
 }
 
@@ -703,26 +852,45 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    child: DashboardPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+    child: Bouncy(
       onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: softShadow(color),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color.lerp(color, Colors.white, .25)!, color],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: .35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Icon(icon, size: 22, color: Colors.white),
             ),
-            child: Icon(icon, size: 20, color: color),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     ),
   );
