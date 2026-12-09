@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
@@ -71,17 +72,13 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Persetujuan',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            controller.isManager
+          PageHeader(
+            title: 'Persetujuan',
+            subtitle: controller.isManager
                 ? 'Transaksi yang disetujui atau ditolak tidak dapat diubah lagi.'
                 : 'Hanya Manager yang dapat menyetujui atau menolak transaksi.',
-            style: const TextStyle(color: AppColors.muted, height: 1.5),
+            icon: Icons.fact_check_outlined,
+            color: AppColors.purple,
           ),
           const SizedBox(height: 20),
           if (controller.actionError != null)
@@ -101,41 +98,49 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               label: const Text('Coba lagi'),
             ),
           ] else if (pending.isEmpty)
-            const FinovaCard(
-              child: Text('Tidak ada transaksi yang menunggu persetujuan.'),
+            const EmptyState(
+              message: 'Tidak ada transaksi yang menunggu persetujuan.',
+              hint: 'Semua beres, Novi ikut senang!',
             )
           else ...[
-            Text(
-              '${pending.length} transaksi menunggu',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: CountPill(
+                label: '${pending.length} transaksi menunggu',
+                color: AppColors.purple,
+              ),
             ),
             const SizedBox(height: 12),
-            for (final tx in pending) ...[
-              TransactionTile(
-                transaction: tx,
-                accountName: _accountName,
-                footer: controller.isManager
-                    ? Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: controller.busy
-                                ? null
-                                : () => controller.approve(tx),
-                            icon: const Icon(Icons.check_rounded, size: 18),
-                            label: const Text('Setujui'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: controller.busy
-                                ? null
-                                : () => _reject(tx),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            label: const Text('Tolak'),
-                          ),
-                        ],
-                      )
-                    : null,
+            for (final (i, tx) in pending.indexed) ...[
+              FadeSlideIn(
+                key: ValueKey(tx.id),
+                delay: staggerDelay(i),
+                child: TransactionTile(
+                  transaction: tx,
+                  accountName: _accountName,
+                  footer: controller.isManager
+                      ? Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: controller.busy
+                                  ? null
+                                  : () => controller.approve(tx),
+                              icon: const Icon(Icons.check_rounded, size: 18),
+                              label: const Text('Setujui'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: controller.busy
+                                  ? null
+                                  : () => _reject(tx),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              label: const Text('Tolak'),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
               ),
               const SizedBox(height: 12),
             ],

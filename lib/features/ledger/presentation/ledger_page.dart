@@ -4,10 +4,14 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
+import '../../payables/domain/payables_repository.dart';
+import '../../receivables/domain/receivables_repository.dart';
 import '../application/ledger_controller.dart';
 import '../domain/ledger_calculator.dart';
 import '../domain/ledger_repository.dart';
@@ -19,10 +23,14 @@ class LedgerPage extends StatefulWidget {
     required this.company,
     required this.repository,
     required this.chartRepository,
+    this.receivablesRepository,
+    this.payablesRepository,
   });
   final CompanyContext company;
   final LedgerRepository repository;
   final ChartOfAccountsRepository chartRepository;
+  final ReceivablesRepository? receivablesRepository;
+  final PayablesRepository? payablesRepository;
   @override
   State<LedgerPage> createState() => _LedgerPageState();
 }
@@ -31,6 +39,8 @@ class _LedgerPageState extends State<LedgerPage> {
   late final _ledger = LedgerController(
     widget.repository,
     companyId: widget.company.company.id,
+    receivablesRepository: widget.receivablesRepository,
+    payablesRepository: widget.payablesRepository,
   );
   late final _accounts = ChartOfAccountsController(
     widget.chartRepository,
@@ -82,15 +92,13 @@ class _LedgerPageState extends State<LedgerPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Buku Besar',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Mutasi per akun dari transaksi yang sudah disetujui Manager.',
-            style: TextStyle(color: AppColors.muted, height: 1.5),
+          const PageHeader(
+            title: 'Buku Besar',
+            subtitle:
+                'Mutasi per akun dari transaksi, piutang, dan utang yang sudah '
+                'disetujui Manager.',
+            icon: Icons.menu_book_outlined,
+            color: AppColors.sky,
           ),
           const SizedBox(height: 20),
           if (_accounts.loadError != null) ...[
@@ -155,25 +163,30 @@ class _LedgerPageState extends State<LedgerPage> {
               label: const Text('Coba lagi'),
             ),
           ] else if (postingAccounts.isEmpty)
-            const FinovaCard(
-              child: Text(
-                'Kategori akun belum tersedia. Minta Manager menyiapkannya.',
-              ),
+            const EmptyState(
+              message:
+                  'Kategori akun belum tersedia. Minta Manager menyiapkannya.',
             )
           else if (ledger == null)
-            const FinovaCard(
-              child: Text('Pilih akun untuk melihat buku besar.'),
-            )
+            const EmptyState(message: 'Pilih akun untuk melihat buku besar.')
           else ...[
-            _LedgerSummary(ledger: ledger, showOpening: _ledger.from != null),
+            FadeSlideIn(
+              child: _LedgerSummary(
+                ledger: ledger,
+                showOpening: _ledger.from != null,
+              ),
+            ),
             const SizedBox(height: 16),
             if (ledger.entries.isEmpty)
-              const FinovaCard(
-                child: Text('Belum ada mutasi pada akun dan periode ini.'),
+              const EmptyState(
+                message: 'Belum ada mutasi pada akun dan periode ini.',
               )
             else
-              for (final entry in ledger.entries) ...[
-                _LedgerEntryTile(entry: entry),
+              for (final (i, entry) in ledger.entries.indexed) ...[
+                FadeSlideIn(
+                  delay: staggerDelay(i + 1),
+                  child: _LedgerEntryTile(entry: entry),
+                ),
                 const SizedBox(height: 12),
               ],
           ],
@@ -193,24 +206,50 @@ class _LedgerSummary extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${ledger.account.code} · ${ledger.account.name}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        Text(
-          'Saldo normal ${ledger.account.normalBalance.label}',
-          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+        Row(
+          children: [
+            const IconBubble(
+              icon: Icons.menu_book_rounded,
+              color: AppColors.sky,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${ledger.account.code} · ${ledger.account.name}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    'Saldo normal ${ledger.account.normalBalance.label}',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         if (showOpening)
           _AmountRow(label: 'Saldo awal', amount: ledger.openingBalance),
         _AmountRow(label: 'Total debit', amount: ledger.totalDebit),
         _AmountRow(label: 'Total kredit', amount: ledger.totalCredit),
-        const Divider(height: 20),
-        _AmountRow(
-          label: 'Saldo akhir',
-          amount: ledger.closingBalance,
-          emphasize: true,
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.soft(AppColors.sky, .14),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: _AmountRow(
+            label: 'Saldo akhir',
+            amount: ledger.closingBalance,
+            emphasize: true,
+          ),
         ),
       ],
     ),
@@ -256,37 +295,51 @@ class _LedgerEntryTile extends StatelessWidget {
     final isDebit = entry.debit > 0;
     return FinovaCard(
       padding: const EdgeInsets.all(16),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            formatShortDate(entry.date),
-            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          IconBubble(
+            icon: isDebit ? Icons.add_rounded : Icons.remove_rounded,
+            color: isDebit ? AppColors.mint : AppColors.orange,
+            filled: false,
+            size: 40,
           ),
-          const SizedBox(height: 4),
-          Text(
-            entry.description,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              Text(
-                '${isDebit ? 'Debit' : 'Kredit'} '
-                '${formatRupiah(isDebit ? entry.debit : entry.credit)}',
-                style: TextStyle(
-                  color: isDebit ? AppColors.primary : AppColors.text,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatShortDate(entry.date),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
-              ),
-              Text(
-                'Saldo ${formatRupiah(entry.balance)}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  entry.description,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      '${isDebit ? 'Debit' : 'Kredit'} '
+                      '${formatRupiah(isDebit ? entry.debit : entry.credit)}',
+                      style: TextStyle(
+                        color: isDebit ? AppColors.mint : AppColors.orange,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Saldo ${formatRupiah(entry.balance)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

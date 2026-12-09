@@ -10,6 +10,8 @@ import '../../features/receivables/presentation/receivables_page.dart';
 import '../../features/receivables/domain/receivables_repository.dart';
 import '../../features/receivables/data/firebase_receivables_repository.dart';
 import '../../features/payables/presentation/payables_page.dart';
+import '../../features/payables/domain/payables_repository.dart';
+import '../../features/payables/data/firebase_payables_repository.dart';
 import '../../features/accounts/presentation/accounts_page.dart';
 import '../../features/reports/presentation/reports_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
@@ -38,6 +40,7 @@ GoRouter createAppRouter({
   TransactionsRepository? transactionsRepository,
   LedgerRepository? ledgerRepository,
   ReceivablesRepository? receivablesRepository,
+  PayablesRepository? payablesRepository,
   String initialLocation = '/',
 }) {
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
@@ -45,6 +48,7 @@ GoRouter createAppRouter({
       transactionsRepository ?? FirebaseTransactionsRepository();
   final glRepository = ledgerRepository ?? FirebaseLedgerRepository();
   final arRepository = receivablesRepository ?? FirebaseReceivablesRepository();
+  final apRepository = payablesRepository ?? FirebasePayablesRepository();
   Widget companyScoped(Widget Function(CompanyContext current) builder) =>
       ListenableBuilder(
         listenable: company,
@@ -172,8 +176,15 @@ GoRouter createAppRouter({
                 final current = company.context;
                 if (current == null) return const SizedBox.shrink();
                 return DashboardPage(
+                  key: ValueKey(
+                    'home:${current.company.id}:${current.role.name}',
+                  ),
                   userName: auth.profile?.displayName,
                   company: current,
+                  ledgerRepository: glRepository,
+                  chartRepository: coaRepository,
+                  receivablesRepository: arRepository,
+                  payablesRepository: apRepository,
                 );
               },
             ),
@@ -218,7 +229,16 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: '/payables',
-            builder: (context, state) => const PayablesPage(),
+            builder: (context, state) => companyScoped(
+              (current) => PayablesPage(
+                key: ValueKey('ap:${current.company.id}:${current.role.name}'),
+                company: current,
+                userId: auth.user?.uid,
+                repository: apRepository,
+                transactionsRepository: txRepository,
+                chartRepository: coaRepository,
+              ),
+            ),
           ),
           GoRoute(
             path: '/ledger',
@@ -228,6 +248,8 @@ GoRouter createAppRouter({
                 company: current,
                 repository: glRepository,
                 chartRepository: coaRepository,
+                receivablesRepository: arRepository,
+                payablesRepository: apRepository,
               ),
             ),
           ),
@@ -259,7 +281,16 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: '/reports',
-            builder: (context, state) => const ReportsPage(),
+            builder: (context, state) => companyScoped(
+              (current) => ReportsPage(
+                key: ValueKey('rp:${current.company.id}'),
+                company: current,
+                ledgerRepository: glRepository,
+                chartRepository: coaRepository,
+                receivablesRepository: arRepository,
+                payablesRepository: apRepository,
+              ),
+            ),
           ),
           GoRoute(
             path: '/settings',

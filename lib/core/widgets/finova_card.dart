@@ -14,14 +14,20 @@ class FinovaCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: color,
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(24),
-      side: const BorderSide(color: AppColors.border),
+      boxShadow: softShadow(),
     ),
-    child: Padding(padding: padding, child: child),
+    child: Material(
+      color: color,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: AppColors.border.withValues(alpha: .6)),
+      ),
+      child: Padding(padding: padding, child: child),
+    ),
   );
 }
 

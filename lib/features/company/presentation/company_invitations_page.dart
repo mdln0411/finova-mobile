@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/domain/auth_validators.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../application/company_controller.dart';
@@ -141,11 +143,23 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      invitation.companyName,
-                      style: Theme.of(context).textTheme.titleLarge,
+                    Row(
+                      children: [
+                        const IconBubble(
+                          icon: Icons.mail_outline_rounded,
+                          color: AppColors.purple,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            invitation.companyName,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text('${invitation.email}\nFinance · Menunggu penerimaan'),
                     const SizedBox(height: 16),
                     if (widget.manage)
@@ -256,13 +270,31 @@ class _MemberCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          member.email ?? member.uid,
-          style: Theme.of(context).textTheme.titleSmall,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            IconBubble(
+              icon: Icons.person_outline_rounded,
+              color: member.active ? AppColors.mint : AppColors.muted,
+              filled: false,
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    member.email ?? member.uid,
+                    style: Theme.of(context).textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text('Finance · ${member.active ? 'Aktif' : 'Nonaktif'}'),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        Text('Finance · ${member.active ? 'Aktif' : 'Nonaktif'}'),
         const SizedBox(height: 12),
         member.active
             ? OutlinedButton.icon(

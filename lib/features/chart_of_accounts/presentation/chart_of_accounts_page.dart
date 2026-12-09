@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../company/domain/company.dart';
 import '../application/chart_of_accounts_controller.dart';
@@ -40,39 +42,48 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Kategori Akun',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+          PageHeader(
+            title: 'Kategori Akun',
+            subtitle:
+                '${widget.company.company.name} · ${widget.company.role.label}',
+            icon: Icons.account_tree_outlined,
+            color: AppColors.orange,
           ),
-          const SizedBox(height: 8),
-          Text(
-            '${widget.company.company.name} · ${widget.company.role.label}',
-            style: const TextStyle(color: AppColors.muted, height: 1.5),
-          ),
-          const SizedBox(height: 24),
-          const FinovaCard(
-            color: AppColors.surface,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.account_tree_outlined, color: AppColors.primary),
-                SizedBox(height: 12),
-                Text(
-                  'Fondasi pembukuan bisnis',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Pendapatan dan beban dipisahkan dari aset, liabilitas, dan ekuitas. '
-                  'Pinjaman, modal, serta transfer bukan otomatis pendapatan atau beban.',
-                  style: TextStyle(
-                    color: AppColors.muted,
-                    height: 1.6,
-                    fontSize: 13,
+          const SizedBox(height: 16),
+          const FadeSlideIn(
+            delay: Duration(milliseconds: 80),
+            child: FinovaCard(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconBubble(
+                    icon: Icons.lightbulb_outline_rounded,
+                    color: AppColors.yellow,
                   ),
-                ),
-              ],
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fondasi pembukuan bisnis',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Pendapatan dan beban dipisahkan dari aset, liabilitas, dan ekuitas. '
+                          'Pinjaman, modal, serta transfer bukan otomatis pendapatan atau beban.',
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            height: 1.6,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -141,23 +152,26 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
               const SizedBox(height: 20),
             ],
             if (controller.accounts.isEmpty)
-              FinovaCard(
-                child: Text(
-                  controller.canInitialize
-                      ? 'Belum ada kategori akun. Siapkan daftar default untuk perusahaan Anda.'
-                      : 'Belum ada kategori akun. Minta Manager menyiapkan daftar default.',
-                ),
+              EmptyState(
+                message: (controller.canInitialize
+                    ? 'Belum ada kategori akun. Siapkan daftar default untuk perusahaan Anda.'
+                    : 'Belum ada kategori akun. Minta Manager menyiapkan daftar default.'),
               )
             else if (controller.visibleAccounts.isEmpty)
-              const FinovaCard(child: Text('Belum ada akun pada kelompok ini.'))
+              const EmptyState(message: 'Belum ada akun pada kelompok ini.')
             else ...[
               Text(
                 '${controller.visibleAccounts.length} akun · Saldo normal debit/kredit',
                 style: const TextStyle(color: AppColors.muted, fontSize: 12),
               ),
               const SizedBox(height: 12),
-              for (final account in controller.visibleAccounts) ...[
-                _AccountCard(account: account),
+              for (final (i, account)
+                  in controller.visibleAccounts.indexed) ...[
+                FadeSlideIn(
+                  key: ValueKey(account.code),
+                  delay: staggerDelay(i),
+                  child: _AccountCard(account: account),
+                ),
                 const SizedBox(height: 12),
               ],
             ],
@@ -174,48 +188,93 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
   );
 }
 
+Color accountTypeColor(AccountType type) => switch (type) {
+  AccountType.asset => AppColors.mint,
+  AccountType.liability => AppColors.pink,
+  AccountType.equity => AppColors.purple,
+  AccountType.revenue => AppColors.primary,
+  AccountType.expense => AppColors.orange,
+};
+
 class _AccountCard extends StatelessWidget {
   const _AccountCard({required this.account});
   final ChartAccount account;
   @override
-  Widget build(BuildContext context) => FinovaCard(
-    color: account.isPosting ? Colors.white : AppColors.surface,
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          account.code,
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final color = accountTypeColor(account.type);
+    return FinovaCard(
+      color: account.isPosting ? Colors.white : AppColors.surface,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 6,
+            height: 64,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(999),
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          account.name,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            Text(account.type.label),
-            Text(
-              'Normal ${account.normalBalance.label}',
-              style: const TextStyle(color: AppColors.muted),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  account.code,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  account.name,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.soft(color, .16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        account.type.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color.lerp(color, AppColors.text, .35),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Normal ${account.normalBalance.label}',
+                      style: const TextStyle(color: AppColors.muted),
+                    ),
+                    Text(
+                      account.isPosting ? 'Akun posting' : 'Kelompok',
+                      style: const TextStyle(color: AppColors.muted),
+                    ),
+                    if (!account.isActive)
+                      const Text(
+                        'Nonaktif',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                  ],
+                ),
+              ],
             ),
-            Text(
-              account.isPosting ? 'Akun posting' : 'Kelompok',
-              style: const TextStyle(color: AppColors.muted),
-            ),
-            if (!account.isActive)
-              const Text('Nonaktif', style: TextStyle(color: AppColors.muted)),
-          ],
-        ),
-      ],
-    ),
-  );
+          ),
+        ],
+      ),
+    );
+  }
 }

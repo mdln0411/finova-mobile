@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
+import '../../../core/widgets/bill_widgets.dart';
+import '../../../core/widgets/motion.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../transactions/domain/bill.dart';
@@ -145,29 +148,47 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                 controller: _customer,
                 enabled: !busy,
                 maxLength: BillLimits.maxPartyName,
-                decoration: const InputDecoration(labelText: 'Nama customer'),
+                decoration: const InputDecoration(
+                  labelText: 'Nama customer',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _number,
                 enabled: !busy,
                 maxLength: BillLimits.maxNumber,
-                decoration: const InputDecoration(labelText: 'Nomor piutang'),
+                decoration: const InputDecoration(
+                  labelText: 'Nomor piutang',
+                  prefixIcon: Icon(Icons.tag_rounded),
+                ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _amount,
-                enabled: !busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(15),
-                ],
-                decoration: InputDecoration(
-                  labelText: 'Jumlah (Rp)',
-                  helperText: amount == null ? null : formatRupiah(amount),
+              FadeSlideIn(
+                child: AmountFieldCard(
+                  color: AppColors.purple,
+                  icon: Icons.call_received_rounded,
+                  child: TextField(
+                    controller: _amount,
+                    enabled: !busy,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(15),
+                    ],
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Jumlah (Rp)',
+                      helperText: amount == null ? null : formatRupiah(amount),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
                 ),
-                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -178,7 +199,10 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                     ? _revenueAccountId
                     : null,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Akun Pendapatan'),
+                decoration: const InputDecoration(
+                  labelText: 'Akun Pendapatan',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
                 items: [
                   for (final account in widget.revenueAccounts)
                     DropdownMenuItem(
@@ -192,8 +216,9 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
               ),
               if (widget.revenueAccounts.isEmpty) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Akun Pendapatan belum tersedia. Minta Manager menyiapkan kategori akun.',
+                const InfoNote(
+                  message: 'Akun Pendapatan belum tersedia. Minta Manager menyiapkan kategori akun.',
+                  color: AppColors.orange,
                 ),
               ],
               const SizedBox(height: 12),
@@ -231,9 +256,9 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Piutang baru menunggu persetujuan Manager sebelum dapat dibayar.',
-                style: TextStyle(height: 1.5),
+              const InfoNote(
+                message: 'Piutang baru menunggu persetujuan Manager sebelum dapat dibayar.',
+                icon: Icons.hourglass_top_rounded,
               ),
             ],
           );
