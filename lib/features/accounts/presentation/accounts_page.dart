@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
@@ -56,15 +58,12 @@ class _AccountsPageState extends State<AccountsPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Kas & Bank',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Saldo dihitung dari transaksi yang sudah disetujui Manager.',
-            style: TextStyle(color: AppColors.muted, height: 1.5),
+          const PageHeader(
+            title: 'Kas & Bank',
+            subtitle:
+                'Saldo dihitung dari transaksi yang sudah disetujui Manager.',
+            icon: Icons.account_balance_wallet_outlined,
+            color: AppColors.mint,
           ),
           const SizedBox(height: 20),
           if (_ledger.loading || _accounts.loading)
@@ -83,35 +82,20 @@ class _AccountsPageState extends State<AccountsPage> {
               label: const Text('Coba lagi'),
             ),
           ] else if (cashAccounts.isEmpty)
-            const FinovaCard(
-              child: Text(
-                'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.',
-              ),
+            const EmptyState(
+              message: 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.',
             )
           else ...[
-            FinovaCard(
-              color: AppColors.yellow.withValues(alpha: 0.18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Total Kas & Bank',
-                    style: TextStyle(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatRupiah(total),
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-            ),
+            FadeSlideIn(child: _TotalCard(total: total)),
             const SizedBox(height: 16),
-            for (final account in cashAccounts) ...[
-              _CashAccountTile(
-                account: account,
-                balance: balances[account.code] ?? 0,
+            for (final (i, account) in cashAccounts.indexed) ...[
+              FadeSlideIn(
+                delay: staggerDelay(i + 1),
+                child: _CashAccountTile(
+                  account: account,
+                  balance: balances[account.code] ?? 0,
+                  color: _tileColors[i % _tileColors.length],
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -122,20 +106,96 @@ class _AccountsPageState extends State<AccountsPage> {
   );
 }
 
+const _tileColors = [
+  AppColors.mint,
+  AppColors.primary,
+  AppColors.purple,
+  AppColors.orange,
+  AppColors.sky,
+];
+
+class _TotalCard extends StatelessWidget {
+  const _TotalCard({required this.total});
+  final int total;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      gradient: AppColors.heroGradient,
+      borderRadius: BorderRadius.circular(28),
+      boxShadow: softShadow(),
+    ),
+    child: Stack(
+      children: [
+        Positioned(
+          right: -30,
+          top: -30,
+          child: Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(22),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Total Kas & Bank',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatRupiah(total),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const FinovaMascot(size: 56, wave: false),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _CashAccountTile extends StatelessWidget {
-  const _CashAccountTile({required this.account, required this.balance});
+  const _CashAccountTile({
+    required this.account,
+    required this.balance,
+    required this.color,
+  });
   final ChartAccount account;
   final int balance;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => FinovaCard(
     padding: const EdgeInsets.all(16),
     child: Row(
       children: [
-        const CircleAvatar(
-          backgroundColor: Color(0xFFEFF6FF),
-          foregroundColor: AppColors.primary,
-          child: Icon(Icons.account_balance_wallet_outlined),
+        IconBubble(
+          icon: Icons.account_balance_wallet_outlined,
+          color: color,
+          filled: false,
         ),
         const SizedBox(width: 12),
         Expanded(

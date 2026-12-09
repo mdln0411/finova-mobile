@@ -554,6 +554,12 @@ void main() {
       await tester.tap(find.text('1100 · Kas').last);
       await tester.pumpAndSettle();
       expect(find.text('Transaksi in'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Transaksi ex'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Transaksi ex'), findsOneWidget);
       expect(find.text('Transaksi pending'), findsNothing);
       expect(find.text('Saldo Rp 750.000'), findsOneWidget);

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../company/application/company_controller.dart';
@@ -43,53 +45,45 @@ class SettingsPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Pengaturan',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+          const PageHeader(
+            title: 'Pengaturan',
+            subtitle: 'Akun yang terhubung dengan Finova.',
+            icon: Icons.tune_rounded,
+            color: AppColors.purple,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Akun yang terhubung dengan Finova.',
-            style: TextStyle(color: AppColors.muted),
-          ),
-          const SizedBox(height: 24),
-          FinovaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CircleAvatar(
-                  radius: 26,
-                  backgroundColor: AppColors.surface,
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.primary,
+          const SizedBox(height: 20),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 80),
+            child: FinovaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Avatar(name: auth.profile?.displayName),
+                  const SizedBox(height: 16),
+                  Text(
+                    auth.profile?.displayName ?? 'Pengguna Finova',
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  auth.profile?.displayName ?? 'Pengguna Finova',
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  auth.profile?.email ?? auth.user?.email ?? '',
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-                const SizedBox(height: 16),
-                CompanyLogo(svg: company.company.logoSvg),
-                const SizedBox(height: 12),
-                Text(
-                  '${company.company.name} · ${company.role.label}\n'
-                  'Mata uang IDR. Data keuangan belum tersedia.',
-                  style: TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 12,
-                    height: 1.6,
+                  const SizedBox(height: 6),
+                  Text(
+                    auth.profile?.email ?? auth.user?.email ?? '',
+                    style: const TextStyle(color: AppColors.muted),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  CompanyLogo(svg: company.company.logoSvg),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${company.company.name} · ${company.role.label}\n'
+                    'Mata uang IDR. Data keuangan belum tersedia.',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (company.role == CompanyRole.manager) ...[
@@ -140,4 +134,36 @@ class SettingsPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Avatar bulat bergradasi berisi inisial nama pengguna.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name});
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name?.trim() ?? '';
+    final initial = trimmed.isEmpty ? null : trimmed.characters.first.toUpperCase();
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        gradient: AppColors.heroGradient,
+        shape: BoxShape.circle,
+        boxShadow: softShadow(),
+      ),
+      alignment: Alignment.center,
+      child: initial == null
+          ? const Icon(Icons.person_outline_rounded, color: Colors.white)
+          : Text(
+              initial,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+    );
+  }
 }
