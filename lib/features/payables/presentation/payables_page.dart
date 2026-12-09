@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/bill_widgets.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
@@ -115,21 +118,22 @@ class _PayablesPageState extends State<PayablesPage> {
     if (confirmed == true) await _controller.delete(payable);
   }
 
-  Widget _section(String title, List<Payable> items) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _section(
+    String title,
+    List<Payable> items, {
+    required String empty,
+    Color color = _accent,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 8),
+      BillSectionTitle(title: title, count: items.length, color: color),
+      const SizedBox(height: 10),
       if (items.isEmpty)
-        const FinovaCard(child: Text('Tidak ada utang.'))
+        BillEmptyLine(message: empty)
       else
-        for (final payable in items) ...[
-          _payableCard(payable),
-          const SizedBox(height: 10),
+        for (final (i, payable) in items.indexed) ...[
+          FadeSlideIn(delay: staggerDelay(i), child: _payableCard(payable)),
+          const SizedBox(height: 12),
         ],
     ],
   );
@@ -137,63 +141,30 @@ class _PayablesPageState extends State<PayablesPage> {
   Widget _payableCard(Payable payable) {
     final settlement = _settlement(payable);
     final canEdit = payable.canModify(widget.userId);
-    return FinovaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => _openDetail(payable),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        payable.supplierName,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatRupiah(payable.amount),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text('Nomor ${payable.number}'),
-                const SizedBox(height: 8),
-                _StatusChip(label: payable.statusLabel(settlement)),
-                const SizedBox(height: 8),
-                Text('Sisa tagihan: ${formatRupiah(settlement.remaining)}'),
-                Text('Jatuh tempo: ${formatShortDate(payable.dueDate)}'),
-              ],
-            ),
+    return BillCard(
+      partyName: payable.supplierName,
+      number: payable.number,
+      amount: payable.amount,
+      remaining: settlement.remaining,
+      dueDate: formatShortDate(payable.dueDate),
+      statusLabel: payable.statusLabel(settlement),
+      icon: Icons.call_made_rounded,
+      color: _accent,
+      onTap: () => _openDetail(payable),
+      actions: [
+        if (canEdit) ...[
+          TextButton.icon(
+            onPressed: _controller.busy ? null : () => _openForm(payable),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit'),
           ),
-          if (canEdit) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                TextButton.icon(
-                  onPressed: _controller.busy ? null : () => _openForm(payable),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit'),
-                ),
-                TextButton.icon(
-                  onPressed: _controller.busy ? null : () => _delete(payable),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Hapus'),
-                ),
-              ],
-            ),
-          ],
+          TextButton.icon(
+            onPressed: _controller.busy ? null : () => _delete(payable),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Hapus'),
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -213,18 +184,24 @@ class _PayablesPageState extends State<PayablesPage> {
       final overdue = approvedOutstanding
           .where((payable) => dateOnly(payable.dueDate).isBefore(today))
           .toList();
+      final outstanding = approvedOutstanding.fold<int>(
+        0,
+        (total, payable) => total + _settlement(payable).remaining,
+      );
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Utang',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Pantau tagihan pemasok dan catat pembayaran setelah utang disetujui.',
-            style: TextStyle(height: 1.5),
+          PageHeader(
+            title: 'Utang',
+            subtitle: 'Pantau tagihan pemasok dan catat pembayaran setelah utang disetujui.',
+            icon: Icons.call_made_rounded,
+            color: _accent,
+            trailing: _controller.loading
+                ? null
+                : CountPill(
+                    label: 'Belum dibayar ${formatRupiah(outstanding)}',
+                    color: _accent,
+                  ),
           ),
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -259,23 +236,33 @@ class _PayablesPageState extends State<PayablesPage> {
               label: const Text('Coba lagi'),
             ),
           ] else ...[
-            _section('Jatuh tempo ≤ 7 hari', dueSoon),
-            const SizedBox(height: 16),
-            _section('Terlambat', overdue),
-            const SizedBox(height: 16),
-            Text(
-              'Semua utang',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            _section(
+              'Jatuh tempo ≤ 7 hari',
+              dueSoon,
+              empty: 'Tidak ada utang.',
+              color: AppColors.sky,
             ),
-            const SizedBox(height: 8),
-            if (_controller.payables.isEmpty)
-              const FinovaCard(child: Text('Belum ada utang.'))
-            else
-              for (final payable in _controller.payables) ...[
-                _payableCard(payable),
-                const SizedBox(height: 10),
-              ],
+            const SizedBox(height: 20),
+            _section(
+              'Terlambat',
+              overdue,
+              empty: 'Tidak ada utang.',
+              color: AppColors.pink,
+            ),
+            const SizedBox(height: 20),
+            if (_controller.payables.isEmpty) ...[
+              BillSectionTitle(title: 'Semua utang', count: 0, color: _accent),
+              const SizedBox(height: 10),
+              const EmptyState(
+                message: 'Belum ada utang.',
+                hint: 'Catat tagihan pemasok saat pertama kali diterima.',
+              ),
+            ] else
+              _section(
+                'Semua utang',
+                _controller.payables,
+                empty: 'Belum ada utang.',
+              ),
           ],
         ],
       );
@@ -283,14 +270,4 @@ class _PayablesPageState extends State<PayablesPage> {
   );
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Chip(
-    label: Text(label),
-    visualDensity: VisualDensity.compact,
-    padding: EdgeInsets.zero,
-  );
-}
+const _accent = AppColors.orange;

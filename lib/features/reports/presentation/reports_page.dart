@@ -5,6 +5,8 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
@@ -107,17 +109,13 @@ class _ReportsPageState extends State<ReportsPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Laporan',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+          const PageHeader(
+            title: 'Laporan',
+            subtitle: 'Laba rugi, neraca, dan arus kas dari data yang sudah disetujui.',
+            icon: Icons.insights_rounded,
+            color: AppColors.sky,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Laba rugi, neraca, dan arus kas dari data yang sudah disetujui.',
-            style: TextStyle(color: AppColors.muted, height: 1.5),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -160,11 +158,22 @@ class _ReportsPageState extends State<ReportsPage> {
               label: const Text('Coba lagi'),
             ),
           ] else if (report != null) ...[
-            _IncomeCard(statement: report.incomeStatement),
+            FadeSlideIn(child: _HighlightCard(report: report)),
             const SizedBox(height: 16),
-            _BalanceCard(sheet: report.balanceSheet, date: report.to),
+            FadeSlideIn(
+              delay: staggerDelay(1),
+              child: _IncomeCard(statement: report.incomeStatement),
+            ),
             const SizedBox(height: 16),
-            _CashFlowCard(flow: report.cashFlow),
+            FadeSlideIn(
+              delay: staggerDelay(2),
+              child: _BalanceCard(sheet: report.balanceSheet, date: report.to),
+            ),
+            const SizedBox(height: 16),
+            FadeSlideIn(
+              delay: staggerDelay(3),
+              child: _CashFlowCard(flow: report.cashFlow),
+            ),
           ],
         ],
       );
@@ -172,26 +181,181 @@ class _ReportsPageState extends State<ReportsPage> {
   );
 }
 
+/// Ringkasan periode: laba/rugi bersih besar, ditemani saldo kas akhir dan
+/// total aset sebagai pil kecil.
+class _HighlightCard extends StatelessWidget {
+  const _HighlightCard({required this.report});
+  final FinancialReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = report.incomeStatement.netIncome;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: AppColors.heroGradient,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: softShadow(),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -30,
+            top: -30,
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .12),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            net >= 0
+                                ? 'Laba bersih periode ini'
+                                : 'Rugi bersih periode ini',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: CountUpRupiah(
+                              amount: net,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const FinovaMascot(size: 56, wave: false),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _HighlightPill(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label:
+                          'Kas akhir ${formatRupiah(report.cashFlow.closingCash)}',
+                    ),
+                    _HighlightPill(
+                      icon: Icons.account_balance_outlined,
+                      label:
+                          'Aset ${formatRupiah(report.balanceSheet.totalAssets)}',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HighlightPill extends StatelessWidget {
+  const _HighlightPill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .18),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: Colors.white),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.children,
+  });
   final String title;
+  final IconData icon;
+  final Color color;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => FinovaCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        ...children,
-      ],
+    child: _SectionColor(
+      color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconBubble(icon: icon, color: color, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
     ),
   );
+}
+
+/// Meneruskan warna aksen kartu ke [_Group] dan [_Row] di dalamnya.
+class _SectionColor extends InheritedWidget {
+  const _SectionColor({required this.color, required super.child});
+  final Color color;
+
+  static Color of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SectionColor>()?.color ??
+      AppColors.primary;
+
+  @override
+  bool updateShouldNotify(_SectionColor oldWidget) => color != oldWidget.color;
 }
 
 class _Group extends StatelessWidget {
@@ -199,17 +363,30 @@ class _Group extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 2),
-    child: Text(
-      label,
-      style: const TextStyle(
-        color: AppColors.muted,
-        fontWeight: FontWeight.w700,
-        fontSize: 13,
+  Widget build(BuildContext context) {
+    final color = _SectionColor.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Row extends StatelessWidget {
@@ -224,16 +401,28 @@ class _Row extends StatelessWidget {
       fontWeight: emphasize ? FontWeight.w800 : FontWeight.w500,
       color: amount < 0 && emphasize ? _danger : null,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Text(label, style: style)),
-          const SizedBox(width: 12),
-          Text(formatRupiah(amount), style: style),
-        ],
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: 12),
+        Text(formatRupiah(amount), style: style),
+      ],
+    );
+    if (!emphasize) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: row,
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.soft(_SectionColor.of(context), .10),
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: row,
     );
   }
 }
@@ -254,6 +443,8 @@ class _IncomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Laba Rugi',
+    icon: Icons.trending_up_rounded,
+    color: AppColors.mint,
     children: [
       const _Group('Pendapatan'),
       ..._lines(statement.revenues),
@@ -279,6 +470,8 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Neraca per ${formatShortDate(date)}',
+    icon: Icons.balance_rounded,
+    color: AppColors.purple,
     children: [
       const _Group('Aset'),
       ..._lines(sheet.assets),
@@ -315,6 +508,8 @@ class _CashFlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Arus Kas',
+    icon: Icons.swap_vert_rounded,
+    color: AppColors.sky,
     children: [
       _Row('Saldo kas awal', flow.openingCash),
       const _Group('Kas masuk'),
