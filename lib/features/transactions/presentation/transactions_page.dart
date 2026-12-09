@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/theme/app_colors.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
@@ -117,15 +117,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Transaksi',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Pemasukan dan pengeluaran baru berstatus Menunggu sampai disetujui Manager.',
-            style: TextStyle(color: AppColors.muted, height: 1.5),
+          const PageHeader(
+            title: 'Transaksi',
+            subtitle: 'Pemasukan dan pengeluaran baru berstatus Menunggu sampai disetujui Manager.',
+            icon: Icons.swap_horiz_rounded,
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
@@ -178,19 +173,24 @@ class _TransactionsPageState extends State<TransactionsPage> {
               label: const Text('Coba lagi'),
             ),
           ] else if (controller.visibleTransactions.isEmpty)
-            FinovaCard(
-              child: Text(
-                controller.transactions.isEmpty
-                    ? 'Belum ada transaksi.'
-                    : 'Tidak ada transaksi dengan status ini.',
-              ),
+            EmptyState(
+              message: controller.transactions.isEmpty
+                  ? 'Belum ada transaksi.'
+                  : 'Tidak ada transaksi dengan status ini.',
+              hint: controller.transactions.isEmpty
+                  ? 'Yuk catat transaksi pertama Anda!'
+                  : 'Coba pilih status lain.',
             )
           else
-            for (final tx in controller.visibleTransactions) ...[
-              TransactionTile(
-                transaction: tx,
-                accountName: _accountName,
-                footer: _ownerActions(tx),
+            for (final (i, tx) in controller.visibleTransactions.indexed) ...[
+              FadeSlideIn(
+                key: ValueKey(tx.id),
+                delay: staggerDelay(i),
+                child: TransactionTile(
+                  transaction: tx,
+                  accountName: _accountName,
+                  footer: _ownerActions(tx),
+                ),
               ),
               const SizedBox(height: 12),
             ],
