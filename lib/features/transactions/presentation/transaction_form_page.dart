@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../application/transactions_controller.dart';
@@ -134,20 +136,33 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                           _category = null;
                         }),
                 ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _amount,
-                  enabled: !busy,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(15),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: 'Nominal (Rp)',
-                    helperText: amount == null ? null : formatRupiah(amount),
+                const SizedBox(height: 16),
+                FadeSlideIn(
+                  child: _AmountCard(
+                    type: _type,
+                    child: TextField(
+                      controller: _amount,
+                      enabled: !busy,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(15),
+                      ],
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Nominal (Rp)',
+                        helperText: amount == null
+                            ? null
+                            : formatRupiah(amount),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -160,7 +175,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   controller: _description,
                   enabled: !busy,
                   maxLength: TransactionLimits.maxDescription,
-                  decoration: const InputDecoration(labelText: 'Keterangan'),
+                  decoration: const InputDecoration(
+                    labelText: 'Keterangan',
+                    prefixIcon: Icon(Icons.notes_rounded),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -235,6 +253,38 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu berwarna untuk kolom nominal; warnanya mengikuti jenis transaksi.
+class _AmountCard extends StatelessWidget {
+  const _AmountCard({required this.type, required this.child});
+  final TransactionType type;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = type == TransactionType.income;
+    final color = income ? AppColors.mint : AppColors.pink;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.soft(color, .16),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          IconBubble(
+            icon: income ? Icons.south_west_rounded : Icons.north_east_rounded,
+            color: color,
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: child),
+        ],
       ),
     );
   }
