@@ -17,45 +17,82 @@ class AppShell extends StatelessWidget {
       _ => 3,
     };
     return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: child,
+      backgroundColor: AppColors.background,
+      body: DecoratedBox(
+        // Rona warna lembut di pojok atas agar latar tidak polos.
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-1.1, -1.15),
+            radius: 1.3,
+            colors: [Color(0xFFE4E9FF), AppColors.background],
+          ),
+        ),
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: child,
+            ),
           ),
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (index) =>
-              context.go(['/', '/transactions', '/approvals', '/menu'][index]),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.space_dashboard_outlined),
-              selectedIcon: Icon(
-                Icons.space_dashboard_rounded,
-                color: AppColors.primary,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: DecoratedBox(
+              // Navigasi melayang berbentuk pil.
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: .16),
+                    blurRadius: 30,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
               ),
-              label: 'Beranda',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: NavigationBar(
+                  selectedIndex: index,
+                  animationDuration: const Duration(milliseconds: 450),
+                  labelBehavior:
+                      NavigationDestinationLabelBehavior.onlyShowSelected,
+                  onDestinationSelected: (index) => context.go(
+                    ['/', '/transactions', '/approvals', '/menu'][index],
+                  ),
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: 'Beranda',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.swap_horiz_rounded),
+                      selectedIcon: Icon(Icons.swap_horizontal_circle_rounded),
+                      label: 'Transaksi',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.fact_check_outlined),
+                      selectedIcon: Icon(Icons.fact_check_rounded),
+                      label: 'Persetujuan',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view_rounded),
+                      label: 'Menu',
+                    ),
+                  ],
+                ),
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.swap_horiz_rounded),
-              label: 'Transaksi',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.fact_check_outlined),
-              label: 'Persetujuan',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.grid_view_rounded),
-              label: 'Menu',
-            ),
-          ],
+          ),
         ),
       ),
     );

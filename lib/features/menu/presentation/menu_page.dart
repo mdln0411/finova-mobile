@@ -3,60 +3,115 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes/app_destinations.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 
 class MenuPage extends StatelessWidget {
   const MenuPage({super.key});
+
+  static const _colors = [
+    AppColors.primary,
+    AppColors.mint,
+    AppColors.purple,
+    AppColors.orange,
+    AppColors.pink,
+    AppColors.sky,
+  ];
+
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: [
-      Text(
-        'Ruang kerja Anda',
-        style: Theme.of(context).textTheme.headlineMedium
-            ?.copyWith(fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'Semua kebutuhan keuangan, dalam satu tempat.',
-        style: TextStyle(color: AppColors.muted, height: 1.5),
-      ),
-      const SizedBox(height: 24),
-      FinovaCard(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget build(BuildContext context) {
+    final destinations = AppDestination.values;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const PageHeader(
+          title: 'Ruang kerja Anda',
+          subtitle: 'Semua kebutuhan keuangan, dalam satu tempat.',
+          icon: Icons.grid_view_rounded,
+        ),
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Dua kolom di HP; satu kolom bila teks diperbesar.
+            final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+            final columns = large ? 1 : 2;
+            const gap = 12.0;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final (i, destination) in destinations.indexed)
+                  SizedBox(
+                    width: width,
+                    child: FadeSlideIn(
+                      delay: staggerDelay(i),
+                      child: _MenuTile(
+                        key: ValueKey('menu-${destination.name}'),
+                        destination: destination,
+                        color: _colors[i % _colors.length],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 24),
+        const Center(
+          child: Text(
+            'FINOVA  /  Keuangan lebih tertata',
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile({super.key, required this.destination, required this.color});
+  final AppDestination destination;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Bouncy(
+      onTap: () => context.push(destination.path),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 140),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.soft(color, .18)),
+          boxShadow: softShadow(color),
+        ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final destination in AppDestination.values)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 6,
-                ),
-                leading: Icon(destination.icon, color: AppColors.primary),
-                title: Text(
-                  destination.label,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  destination.description,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                ),
-                trailing: const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.muted,
-                ),
-                onTap: () => context.push(destination.path),
+            IconBubble(icon: destination.icon, color: color, size: 42),
+            const SizedBox(height: 12),
+            Text(
+              destination.label,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              destination.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                height: 1.4,
               ),
+            ),
           ],
         ),
       ),
-      const SizedBox(height: 24),
-      const Center(
-        child: Text(
-          'FINOVA  /  Keuangan lebih tertata',
-          style: TextStyle(color: AppColors.muted, fontSize: 12),
-        ),
-      ),
-    ],
+    ),
   );
 }

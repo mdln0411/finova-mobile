@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../application/company_controller.dart';
 
@@ -49,6 +50,7 @@ class CompanyOnboardingPage extends StatelessWidget {
                 )
               else ...[
                 _Choice(
+                  color: AppColors.primary,
                   icon: Icons.add_business_rounded,
                   title: 'Buat perusahaan baru',
                   description:
@@ -57,6 +59,7 @@ class CompanyOnboardingPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 _Choice(
+                  color: AppColors.mint,
                   icon: Icons.group_add_outlined,
                   title: 'Gabung perusahaan',
                   description:
@@ -88,11 +91,13 @@ class CompanyOnboardingPage extends StatelessWidget {
 
 class _Choice extends StatelessWidget {
   const _Choice({
+    required this.color,
     required this.icon,
     required this.title,
     required this.description,
     required this.onTap,
   });
+  final Color color;
   final IconData icon;
   final String title;
   final String description;
@@ -102,7 +107,7 @@ class _Choice extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: AppColors.primary, size: 32),
+        IconBubble(icon: icon, color: color, size: 48),
         const SizedBox(height: 16),
         Text(
           title,
@@ -116,6 +121,7 @@ class _Choice extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: color),
           onPressed: onTap,
           icon: const Icon(Icons.arrow_forward_rounded),
           label: Text(title),

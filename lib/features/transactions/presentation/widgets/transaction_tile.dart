@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/rupiah.dart';
 import '../../../../core/widgets/finova_card.dart';
+import '../../../../core/widgets/page_header.dart';
 import '../../domain/finance_transaction.dart';
 
 class TransactionTile extends StatelessWidget {
@@ -35,18 +36,12 @@ class TransactionTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: income
-                        ? const Color(0xFFEFF6FF)
-                        : const Color(0xFFFDF2F8),
-                    child: Icon(
-                      income
-                          ? Icons.south_west_rounded
-                          : Icons.north_east_rounded,
-                      size: 18,
-                      color: income ? AppColors.primary : AppColors.pink,
-                    ),
+                  IconBubble(
+                    icon: income
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded,
+                    color: income ? AppColors.mint : AppColors.pink,
+                    filled: false,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -89,8 +84,9 @@ class TransactionTile extends StatelessWidget {
                   Text(
                     '${income ? '+' : '-'}${formatRupiah(tx.amount)}',
                     style: TextStyle(
+                      fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: income ? AppColors.primary : AppColors.text,
+                      color: income ? AppColors.mint : AppColors.text,
                     ),
                   ),
                   StatusBadge(status: tx.status),
@@ -121,33 +117,43 @@ class StatusBadge extends StatelessWidget {
   final TransactionStatus status;
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = switch (status) {
+    final (color, foreground, icon) = switch (status) {
       TransactionStatus.pending => (
-        const Color(0xFFFEF9C3),
+        AppColors.yellow,
         const Color(0xFF854D0E),
+        Icons.hourglass_top_rounded,
       ),
       TransactionStatus.approved => (
-        const Color(0xFFDCFCE7),
-        const Color(0xFF166534),
+        AppColors.mint,
+        const Color(0xFF0B6B52),
+        Icons.check_circle_rounded,
       ),
       TransactionStatus.rejected => (
-        const Color(0xFFFEE2E2),
-        const Color(0xFF991B1B),
+        AppColors.pink,
+        const Color(0xFFA3174F),
+        Icons.cancel_rounded,
       ),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
       decoration: BoxDecoration(
-        color: background,
+        color: AppColors.soft(color, .22),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        status.label,
-        style: TextStyle(
-          color: foreground,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: foreground),
+          const SizedBox(width: 4),
+          Text(
+            status.label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

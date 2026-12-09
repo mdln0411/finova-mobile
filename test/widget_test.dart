@@ -56,7 +56,7 @@ void main() {
     for (final destination in AppDestination.values) {
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
-      final target = find.widgetWithText(ListTile, destination.label);
+      final target = find.byKey(ValueKey('menu-${destination.name}'));
       await tester.scrollUntilVisible(
         target,
         200,
