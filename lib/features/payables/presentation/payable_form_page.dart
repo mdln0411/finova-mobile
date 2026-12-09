@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
+import '../../../core/widgets/bill_widgets.dart';
+import '../../../core/widgets/motion.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../transactions/domain/bill.dart';
@@ -145,29 +148,47 @@ class _PayableFormPageState extends State<PayableFormPage> {
                 controller: _supplier,
                 enabled: !busy,
                 maxLength: BillLimits.maxPartyName,
-                decoration: const InputDecoration(labelText: 'Nama pemasok'),
+                decoration: const InputDecoration(
+                  labelText: 'Nama pemasok',
+                  prefixIcon: Icon(Icons.storefront_outlined),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _number,
                 enabled: !busy,
                 maxLength: BillLimits.maxNumber,
-                decoration: const InputDecoration(labelText: 'Nomor tagihan'),
+                decoration: const InputDecoration(
+                  labelText: 'Nomor tagihan',
+                  prefixIcon: Icon(Icons.tag_rounded),
+                ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _amount,
-                enabled: !busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(15),
-                ],
-                decoration: InputDecoration(
-                  labelText: 'Jumlah (Rp)',
-                  helperText: amount == null ? null : formatRupiah(amount),
+              FadeSlideIn(
+                child: AmountFieldCard(
+                  color: AppColors.orange,
+                  icon: Icons.call_made_rounded,
+                  child: TextField(
+                    controller: _amount,
+                    enabled: !busy,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(15),
+                    ],
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Jumlah (Rp)',
+                      helperText: amount == null ? null : formatRupiah(amount),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
                 ),
-                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -178,7 +199,10 @@ class _PayableFormPageState extends State<PayableFormPage> {
                     ? _expenseAccountId
                     : null,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Akun Beban'),
+                decoration: const InputDecoration(
+                  labelText: 'Akun Beban',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
                 items: [
                   for (final account in widget.expenseAccounts)
                     DropdownMenuItem(
@@ -192,8 +216,9 @@ class _PayableFormPageState extends State<PayableFormPage> {
               ),
               if (widget.expenseAccounts.isEmpty) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Akun Beban belum tersedia. Minta Manager menyiapkan kategori akun.',
+                const InfoNote(
+                  message: 'Akun Beban belum tersedia. Minta Manager menyiapkan kategori akun.',
+                  color: AppColors.orange,
                 ),
               ],
               const SizedBox(height: 12),
@@ -231,9 +256,9 @@ class _PayableFormPageState extends State<PayableFormPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Utang baru menunggu persetujuan Manager sebelum dapat dibayar.',
-                style: TextStyle(height: 1.5),
+              const InfoNote(
+                message: 'Utang baru menunggu persetujuan Manager sebelum dapat dibayar.',
+                icon: Icons.hourglass_top_rounded,
               ),
             ],
           );

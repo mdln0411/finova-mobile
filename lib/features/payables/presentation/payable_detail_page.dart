@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
+import '../../../core/widgets/bill_widgets.dart';
+import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
+import '../../transactions/presentation/widgets/bill_payment_tile.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/default_chart_of_accounts.dart';
 import '../../company/domain/company.dart';
@@ -116,30 +122,63 @@ class PayableDetailPage extends StatelessWidget {
                 AuthMessage(message: controller.actionError!),
               if (controller.notice != null)
                 AuthMessage(message: controller.notice!, isError: false),
-              Text(
-                currentPayable.supplierName,
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+              FadeSlideIn(
+                child: BillHeroCard(
+                  partyName: currentPayable.supplierName,
+                  number: currentPayable.number,
+                  amount: currentPayable.amount,
+                  remaining: remaining,
+                  statusLabel: paymentStatus,
+                  icon: Icons.call_made_rounded,
+                  color: AppColors.orange,
+                ),
               ),
-              const SizedBox(height: 4),
-              Text('Nomor ${currentPayable.number}'),
-              const SizedBox(height: 20),
-              _DetailLine('Jumlah utang', formatRupiah(currentPayable.amount)),
-              _DetailLine('Sisa tagihan', formatRupiah(remaining)),
-              _DetailLine(
-                'Tanggal tagihan',
-                formatShortDate(currentPayable.issueDate),
+              const SizedBox(height: 16),
+              FadeSlideIn(
+                delay: staggerDelay(1),
+                child: FinovaCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Column(
+                    children: [
+                      DetailLine(
+                        'Jumlah utang',
+                        formatRupiah(currentPayable.amount),
+                        icon: Icons.receipt_long_outlined,
+                      ),
+                      DetailLine(
+                        'Tanggal tagihan',
+                        formatShortDate(currentPayable.issueDate),
+                        icon: Icons.today_outlined,
+                      ),
+                      DetailLine(
+                        'Jatuh tempo',
+                        formatShortDate(currentPayable.dueDate),
+                        icon: Icons.event_outlined,
+                      ),
+                      DetailLine(
+                        'Persetujuan',
+                        currentPayable.status.label,
+                        icon: Icons.verified_outlined,
+                      ),
+                      if (currentPayable.description.isNotEmpty)
+                        DetailLine(
+                          'Keterangan',
+                          currentPayable.description,
+                          icon: Icons.notes_rounded,
+                        ),
+                      if (currentPayable.rejectReason != null)
+                        DetailLine(
+                          'Alasan ditolak',
+                          currentPayable.rejectReason!,
+                          icon: Icons.report_gmailerrorred_rounded,
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              _DetailLine(
-                'Jatuh tempo',
-                formatShortDate(currentPayable.dueDate),
-              ),
-              _DetailLine('Status tagihan', paymentStatus),
-              _DetailLine('Persetujuan', currentPayable.status.label),
-              if (currentPayable.description.isNotEmpty)
-                _DetailLine('Keterangan', currentPayable.description),
-              if (currentPayable.rejectReason != null)
-                _DetailLine('Alasan ditolak', currentPayable.rejectReason!),
               if (controller.isManager && currentPayable.isPending) ...[
                 const SizedBox(height: 12),
                 Wrap(
@@ -181,70 +220,42 @@ class PayableDetailPage extends StatelessWidget {
                 if (!_hasPayableAccount)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Akun Utang ($payableAccountCode) belum tersedia. Minta Manager menyiapkan kategori akun.',
+                    child: InfoNote(
+                      message:
+                          'Akun Utang ($payableAccountCode) belum tersedia. Minta Manager menyiapkan kategori akun.',
+                      color: AppColors.orange,
                     ),
                   ),
                 if (_hasPayableAccount && !_hasCashAccount)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.',
+                    child: InfoNote(
+                      message: 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.',
+                      color: AppColors.orange,
                     ),
                   ),
               ],
               const SizedBox(height: 28),
-              Text(
-                'Riwayat pembayaran',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
+              BillSectionTitle(
+                title: 'Riwayat pembayaran',
+                count: payments.length,
+                color: AppColors.orange,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               if (payments.isEmpty)
-                const Text('Belum ada pembayaran.')
+                const EmptyState(message: 'Belum ada pembayaran.')
               else
-                for (final payment in payments) _PaymentTile(payment: payment),
+                for (final (i, payment) in payments.indexed) ...[
+                  FadeSlideIn(
+                    delay: staggerDelay(i),
+                    child: BillPaymentTile(payment: payment),
+                  ),
+                  const SizedBox(height: 10),
+                ],
             ],
           );
         },
       ),
-    ),
-  );
-}
-
-class _DetailLine extends StatelessWidget {
-  const _DetailLine(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: Text(label)),
-        const SizedBox(width: 12),
-        Flexible(child: Text(value, textAlign: TextAlign.end)),
-      ],
-    ),
-  );
-}
-
-class _PaymentTile extends StatelessWidget {
-  const _PaymentTile({required this.payment});
-  final FinanceTransaction payment;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const CircleAvatar(child: Icon(Icons.payments_outlined)),
-    title: Text(formatRupiah(payment.amount)),
-    subtitle: Text('${formatShortDate(payment.date)} · ${payment.description}'),
-    trailing: Text(
-      payment.status.label,
-      textAlign: TextAlign.end,
-      style: Theme.of(context).textTheme.labelSmall,
     ),
   );
 }

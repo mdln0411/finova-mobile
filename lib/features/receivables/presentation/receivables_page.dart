@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/bill_widgets.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
@@ -114,21 +117,25 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     if (confirmed == true) await _controller.delete(receivable);
   }
 
-  Widget _section(String title, List<Receivable> items) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _section(
+    String title,
+    List<Receivable> items, {
+    required String empty,
+    Color color = _accent,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 8),
+      BillSectionTitle(title: title, count: items.length, color: color),
+      const SizedBox(height: 10),
       if (items.isEmpty)
-        const FinovaCard(child: Text('Tidak ada piutang.'))
+        BillEmptyLine(message: empty)
       else
-        for (final receivable in items) ...[
-          _receivableCard(receivable),
-          const SizedBox(height: 10),
+        for (final (i, receivable) in items.indexed) ...[
+          FadeSlideIn(
+            delay: staggerDelay(i),
+            child: _receivableCard(receivable),
+          ),
+          const SizedBox(height: 12),
         ],
     ],
   );
@@ -136,73 +143,30 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
   Widget _receivableCard(Receivable receivable) {
     final settlement = _settlement(receivable);
     final canEdit = receivable.canModify(widget.userId);
-    return FinovaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => _openDetail(receivable),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        receivable.customerName,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatRupiah(receivable.amount),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text('Nomor ${receivable.number}'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _StatusChip(label: receivable.statusLabel(settlement)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text('Sisa tagihan: ${formatRupiah(settlement.remaining)}'),
-                Text('Jatuh tempo: ${formatShortDate(receivable.dueDate)}'),
-              ],
-            ),
+    return BillCard(
+      partyName: receivable.customerName,
+      number: receivable.number,
+      amount: receivable.amount,
+      remaining: settlement.remaining,
+      dueDate: formatShortDate(receivable.dueDate),
+      statusLabel: receivable.statusLabel(settlement),
+      icon: Icons.call_received_rounded,
+      color: _accent,
+      onTap: () => _openDetail(receivable),
+      actions: [
+        if (canEdit) ...[
+          TextButton.icon(
+            onPressed: _controller.busy ? null : () => _openForm(receivable),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit'),
           ),
-          if (canEdit) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                TextButton.icon(
-                  onPressed: _controller.busy
-                      ? null
-                      : () => _openForm(receivable),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit'),
-                ),
-                TextButton.icon(
-                  onPressed: _controller.busy
-                      ? null
-                      : () => _delete(receivable),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Hapus'),
-                ),
-              ],
-            ),
-          ],
+          TextButton.icon(
+            onPressed: _controller.busy ? null : () => _delete(receivable),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Hapus'),
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -222,18 +186,24 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
       final overdue = approvedOutstanding
           .where((receivable) => dateOnly(receivable.dueDate).isBefore(today))
           .toList();
+      final outstanding = approvedOutstanding.fold<int>(
+        0,
+        (total, receivable) => total + _settlement(receivable).remaining,
+      );
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            'Piutang',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Pantau tagihan customer dan catat pembayaran setelah piutang disetujui.',
-            style: TextStyle(height: 1.5),
+          PageHeader(
+            title: 'Piutang',
+            subtitle: 'Pantau tagihan customer dan catat pembayaran setelah piutang disetujui.',
+            icon: Icons.call_received_rounded,
+            color: _accent,
+            trailing: _controller.loading
+                ? null
+                : CountPill(
+                    label: 'Belum tertagih ${formatRupiah(outstanding)}',
+                    color: _accent,
+                  ),
           ),
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -268,23 +238,37 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
               label: const Text('Coba lagi'),
             ),
           ] else ...[
-            _section('Jatuh tempo ≤ 7 hari', dueSoon),
-            const SizedBox(height: 16),
-            _section('Terlambat', overdue),
-            const SizedBox(height: 16),
-            Text(
-              'Semua piutang',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            _section(
+              'Jatuh tempo ≤ 7 hari',
+              dueSoon,
+              empty: 'Tidak ada piutang.',
+              color: AppColors.sky,
             ),
-            const SizedBox(height: 8),
-            if (_controller.receivables.isEmpty)
-              const FinovaCard(child: Text('Belum ada piutang.'))
-            else
-              for (final receivable in _controller.receivables) ...[
-                _receivableCard(receivable),
-                const SizedBox(height: 10),
-              ],
+            const SizedBox(height: 20),
+            _section(
+              'Terlambat',
+              overdue,
+              empty: 'Tidak ada piutang.',
+              color: AppColors.orange,
+            ),
+            const SizedBox(height: 20),
+            if (_controller.receivables.isEmpty) ...[
+              BillSectionTitle(
+                title: 'Semua piutang',
+                count: 0,
+                color: _accent,
+              ),
+              const SizedBox(height: 10),
+              const EmptyState(
+                message: 'Belum ada piutang.',
+                hint: 'Tambahkan tagihan customer pertama kamu.',
+              ),
+            ] else
+              _section(
+                'Semua piutang',
+                _controller.receivables,
+                empty: 'Belum ada piutang.',
+              ),
           ],
         ],
       );
@@ -292,14 +276,4 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
   );
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Chip(
-    label: Text(label),
-    visualDensity: VisualDensity.compact,
-    padding: EdgeInsets.zero,
-  );
-}
+const _accent = AppColors.purple;
