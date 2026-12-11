@@ -111,7 +111,7 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () => context.push('/company/invitations'),
-              icon: const Icon(Icons.group_add_outlined),
+              icon: const Icon(Icons.group_add_rounded),
               label: const Text('Undang tim Finance'),
             ),
           ],
@@ -144,7 +144,9 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = name?.trim() ?? '';
-    final initial = trimmed.isEmpty ? null : trimmed.characters.first.toUpperCase();
+    final initial = trimmed.isEmpty
+        ? null
+        : trimmed.characters.first.toUpperCase();
     return Container(
       width: 56,
       height: 56,
@@ -155,7 +157,7 @@ class _Avatar extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: initial == null
-          ? const Icon(Icons.person_outline_rounded, color: Colors.white)
+          ? const Icon(Icons.person_rounded, color: Colors.white)
           : Text(
               initial,
               style: const TextStyle(

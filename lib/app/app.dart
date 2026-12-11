@@ -10,6 +10,7 @@ import '../features/transactions/domain/transactions_repository.dart';
 import '../features/ledger/domain/ledger_repository.dart';
 import '../features/receivables/domain/receivables_repository.dart';
 import '../features/payables/domain/payables_repository.dart';
+import '../features/cost_centers/domain/cost_center.dart';
 
 import 'routes/app_router.dart';
 import 'theme/app_theme.dart';
@@ -24,6 +25,7 @@ class FinovaApp extends StatefulWidget {
     this.ledgerRepository,
     this.receivablesRepository,
     this.payablesRepository,
+    this.costCentersRepository,
   });
   final AuthController authController;
   final CompanyRepository? companyRepository;
@@ -32,6 +34,7 @@ class FinovaApp extends StatefulWidget {
   final LedgerRepository? ledgerRepository;
   final ReceivablesRepository? receivablesRepository;
   final PayablesRepository? payablesRepository;
+  final CostCentersRepository? costCentersRepository;
   @override
   State<FinovaApp> createState() => _FinovaAppState();
 }
@@ -49,6 +52,7 @@ class _FinovaAppState extends State<FinovaApp> {
     ledgerRepository: widget.ledgerRepository,
     receivablesRepository: widget.receivablesRepository,
     payablesRepository: widget.payablesRepository,
+    costCentersRepository: widget.costCentersRepository,
   );
   @override
   void dispose() {

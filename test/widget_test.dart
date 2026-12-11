@@ -86,6 +86,8 @@ void main() {
               ? 'Utang'
               : destination == AppDestination.reports
               ? 'Export PDF'
+              : destination == AppDestination.costCenters
+              ? 'Belum ada cost center.'
               : 'Ruang untuk langkah berikutnya',
         ),
         findsOneWidget,

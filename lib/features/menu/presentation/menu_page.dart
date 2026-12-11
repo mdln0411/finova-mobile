@@ -5,6 +5,7 @@ import '../../../app/routes/app_destinations.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 class MenuPage extends StatelessWidget {
   const MenuPage({super.key});
@@ -92,7 +93,7 @@ class _MenuTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconBubble(icon: destination.icon, color: color, size: 42),
+            SquircleIconBadge(icon: destination.icon, bgColor: color, size: 42),
             const SizedBox(height: 12),
             Text(
               destination.label,

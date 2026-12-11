@@ -261,7 +261,15 @@ void main() {
 
       await tester.tap(find.text('Tambah transaksi'));
       await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.text('Ajukan transaksi'),
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
       await tester.tap(find.text('Ajukan transaksi'));
+      await tester.pumpAndSettle();
+      // Pesan galat tampil di atas form; gulir kembali ke atas.
+      await tester.drag(find.byType(ListView).last, const Offset(0, 3000));
       await tester.pumpAndSettle();
       expect(find.text('Nominal harus lebih dari Rp 0.'), findsOneWidget);
 

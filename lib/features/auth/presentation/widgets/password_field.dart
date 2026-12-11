@@ -40,7 +40,7 @@ class _PasswordFieldState extends State<PasswordField> {
     onFieldSubmitted: (_) => widget.onSubmitted?.call(),
     decoration: InputDecoration(
       labelText: widget.label,
-      prefixIcon: const Icon(Icons.lock_outline_rounded),
+      prefixIcon: const Icon(Icons.lock_rounded),
       suffixIcon: IconButton(
         tooltip: _obscure
             ? 'Tampilkan ${widget.label.toLowerCase()}'
@@ -49,7 +49,7 @@ class _PasswordFieldState extends State<PasswordField> {
             ? () => setState(() => _obscure = !_obscure)
             : null,
         icon: Icon(
-          _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          _obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded,
         ),
       ),
     ),

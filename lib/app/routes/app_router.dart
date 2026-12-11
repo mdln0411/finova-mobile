@@ -32,6 +32,9 @@ import '../../features/transactions/data/firebase_transactions_repository.dart';
 import '../../features/ledger/domain/ledger_repository.dart';
 import '../../features/ledger/data/firebase_ledger_repository.dart';
 import '../../features/ledger/presentation/ledger_page.dart';
+import '../../features/cost_centers/domain/cost_center.dart';
+import '../../features/cost_centers/data/firebase_cost_centers_repository.dart';
+import '../../features/cost_centers/presentation/cost_centers_page.dart';
 
 GoRouter createAppRouter({
   required AuthController auth,
@@ -41,6 +44,7 @@ GoRouter createAppRouter({
   LedgerRepository? ledgerRepository,
   ReceivablesRepository? receivablesRepository,
   PayablesRepository? payablesRepository,
+  CostCentersRepository? costCentersRepository,
   String initialLocation = '/',
 }) {
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
@@ -49,6 +53,7 @@ GoRouter createAppRouter({
   final glRepository = ledgerRepository ?? FirebaseLedgerRepository();
   final arRepository = receivablesRepository ?? FirebaseReceivablesRepository();
   final apRepository = payablesRepository ?? FirebasePayablesRepository();
+  final ccRepository = costCentersRepository ?? FirebaseCostCentersRepository();
   Widget companyScoped(Widget Function(CompanyContext current) builder) =>
       ListenableBuilder(
         listenable: company,
@@ -185,6 +190,7 @@ GoRouter createAppRouter({
                   chartRepository: coaRepository,
                   receivablesRepository: arRepository,
                   payablesRepository: apRepository,
+                  transactionsRepository: txRepository,
                 );
               },
             ),
@@ -198,6 +204,17 @@ GoRouter createAppRouter({
                 userId: auth.user?.uid,
                 repository: txRepository,
                 chartRepository: coaRepository,
+                costCentersRepository: ccRepository,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/cost-centers',
+            builder: (context, state) => companyScoped(
+              (current) => CostCentersPage(
+                key: ValueKey('cc:${current.company.id}:${current.role.name}'),
+                company: current,
+                repository: ccRepository,
               ),
             ),
           ),
@@ -210,6 +227,7 @@ GoRouter createAppRouter({
                 userId: auth.user?.uid,
                 repository: txRepository,
                 chartRepository: coaRepository,
+                costCentersRepository: ccRepository,
               ),
             ),
           ),

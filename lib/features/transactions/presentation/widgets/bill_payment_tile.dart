@@ -4,9 +4,9 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/rupiah.dart';
 import '../../../../core/widgets/finova_card.dart';
-import '../../../../core/widgets/page_header.dart';
 import '../../domain/finance_transaction.dart';
 import 'transaction_tile.dart';
+import '../../../../core/widgets/squircle_icon_badge.dart';
 
 /// Satu pembayaran di riwayat piutang/utang.
 class BillPaymentTile extends StatelessWidget {
@@ -21,10 +21,9 @@ class BillPaymentTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconBubble(
-            icon: Icons.payments_outlined,
-            color: income ? AppColors.mint : AppColors.pink,
-            filled: false,
+          SquircleIconBadge(
+            icon: Icons.payments_rounded,
+            bgColor: income ? AppColors.mint : AppColors.pink,
             size: 40,
           ),
           const SizedBox(width: 12),

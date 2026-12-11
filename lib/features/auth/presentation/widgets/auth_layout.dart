@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/motion.dart';
+import '../../../../core/widgets/squircle_icon_badge.dart';
 
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
@@ -48,18 +49,10 @@ class AuthLayout extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            gradient: AppColors.heroGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: softShadow(),
-                          ),
-                          child: const Icon(
-                            Icons.stacked_line_chart_rounded,
-                            color: Colors.white,
-                          ),
+                        const SquircleIconBadge(
+                          icon: Icons.stacked_line_chart_rounded,
+                          bgColor: AppColors.primary,
+                          size: 42,
                         ),
                         const SizedBox(width: 12),
                         const Flexible(

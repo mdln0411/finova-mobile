@@ -1,4 +1,5 @@
 import 'finance_transaction.dart';
+import 'transaction_receipt.dart';
 
 abstract interface class TransactionsRepository {
   /// Seluruh transaksi perusahaan, terbaru lebih dulu.
@@ -8,11 +9,29 @@ abstract interface class TransactionsRepository {
   String newTransactionId(String companyId);
 
   /// Membuat transaksi `pending`. Idempoten untuk ID yang sama.
-  Future<void> create(String companyId, String id, TransactionDraft draft);
+  /// [receipt] disimpan atomik bersama transaksi bila diisi.
+  Future<void> create(
+    String companyId,
+    String id,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+  });
 
   /// Hanya pembuat dan hanya selama `pending` (ditegakkan Rules).
-  Future<void> update(String companyId, String id, TransactionDraft draft);
-  Future<void> delete(String companyId, String id);
+  /// [receipt] mengganti foto bukti; [removeReceipt] menghapus foto lama.
+  Future<void> update(
+    String companyId,
+    String id,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  });
+
+  /// [hasReceipt] ikut menghapus foto bukti dalam satu batch.
+  Future<void> delete(String companyId, String id, {bool hasReceipt = false});
+
+  /// Foto bukti transaksi, atau null bila tidak ada.
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id);
 
   /// Hanya Manager dan hanya transaksi `pending` (ditegakkan Rules).
   Future<void> approve(String companyId, String id);

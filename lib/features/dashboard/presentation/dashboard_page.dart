@@ -13,11 +13,15 @@ import '../../company/presentation/company_form_page.dart';
 import '../../ledger/domain/ledger_repository.dart';
 import '../../payables/domain/payables_repository.dart';
 import '../../receivables/domain/receivables_repository.dart';
+import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transactions_repository.dart';
 import '../domain/dashboard_snapshot.dart';
 import 'widgets/activity_chart.dart';
 import 'widgets/dashboard_panel.dart';
 import 'widgets/recent_transaction_tile.dart';
 import 'widgets/summary_card.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
+import '../../../core/constants/app_icons.dart';
 
 /// Beranda: saldo kas, arus kas bulan berjalan, piutang, utang, dan transaksi
 /// terbaru. Semua dihitung di memori dari transaksi `approved`.
@@ -29,6 +33,7 @@ class DashboardPage extends StatefulWidget {
     required this.chartRepository,
     required this.receivablesRepository,
     this.payablesRepository,
+    this.transactionsRepository,
     this.userName,
   });
   final CompanyContext company;
@@ -36,6 +41,10 @@ class DashboardPage extends StatefulWidget {
   final ChartOfAccountsRepository chartRepository;
   final ReceivablesRepository receivablesRepository;
   final PayablesRepository? payablesRepository;
+
+  /// Opsional: dipakai hanya untuk menghitung transaksi `pending` agar
+  /// pengguna tahu kenapa saldo belum berubah.
+  final TransactionsRepository? transactionsRepository;
   final String? userName;
 
   @override
@@ -51,6 +60,24 @@ class _DashboardPageState extends State<DashboardPage> {
     companyId: widget.company.company.id,
   );
 
+  /// Jumlah transaksi menunggu persetujuan. Gagal dimuat cukup disembunyikan;
+  /// tidak memengaruhi ringkasan utama.
+  late final Stream<int>? _pendingCount = () {
+    final repo = widget.transactionsRepository;
+    if (repo == null) return null;
+    return _safe(() => repo.watchTransactions(widget.company.company.id))
+        .map(
+          (items) => items
+              .where((tx) => tx.status == TransactionStatus.pending)
+              .length,
+        )
+        .handleError((Object _) {});
+  }();
+
+  static Stream<T> _safe<T>(Stream<T> Function() create) async* {
+    yield* create();
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -58,15 +85,19 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _controller,
-    builder: (context, _) => _DashboardView(
-      company: widget.company,
-      userName: widget.userName,
-      snapshot: _controller.snapshot,
-      loading: _controller.loading,
-      error: _controller.loadError,
-      onRetry: _controller.retry,
+  Widget build(BuildContext context) => StreamBuilder<int>(
+    stream: _pendingCount,
+    builder: (context, pending) => ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => _DashboardView(
+        company: widget.company,
+        userName: widget.userName,
+        snapshot: _controller.snapshot,
+        loading: _controller.loading,
+        error: _controller.loadError,
+        onRetry: _controller.retry,
+        pendingCount: pending.data ?? 0,
+      ),
     ),
   );
 }
@@ -82,9 +113,11 @@ class _DashboardView extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.onRetry,
+    this.pendingCount = 0,
   });
   final CompanyContext company;
   final String? userName;
+  final int pendingCount;
   final DashboardSnapshot? snapshot;
   final bool loading;
   final String? error;
@@ -132,6 +165,41 @@ class _DashboardView extends StatelessWidget {
             delay: _step(2),
             child: _BalanceCard(snapshot: s, loading: loading),
           ),
+          if (pendingCount > 0) ...[
+            const SizedBox(height: 14),
+            FadeSlideIn(
+              child: _PendingNotice(
+                count: pendingCount,
+                isManager: company.role == CompanyRole.manager,
+              ),
+            ),
+          ],
+          if (s != null && !s.receivableReminder.isEmpty) ...[
+            const SizedBox(height: 14),
+            FadeSlideIn(
+              child: _DueReminderCard(
+                title: 'Piutang',
+                reminder: s.receivableReminder,
+                color: AppColors.purple,
+                icon: AppIcons.receivable,
+                path: '/receivables',
+                action: 'ditagih',
+              ),
+            ),
+          ],
+          if (s != null && !s.payableReminder.isEmpty) ...[
+            const SizedBox(height: 14),
+            FadeSlideIn(
+              child: _DueReminderCard(
+                title: 'Utang',
+                reminder: s.payableReminder,
+                color: AppColors.orange,
+                icon: AppIcons.payable,
+                path: '/payables',
+                action: 'dibayar',
+              ),
+            ),
+          ],
           const SizedBox(height: 26),
           FadeSlideIn(
             delay: _step(3),
@@ -151,7 +219,7 @@ class _DashboardView extends StatelessWidget {
                   amount: s?.income,
                   loading: loading,
                   caption: _caption(s?.period ?? ''),
-                  icon: Icons.south_west_rounded,
+                  icon: AppIcons.income,
                   accent: AppColors.mint,
                 ),
                 SummaryCard(
@@ -159,7 +227,7 @@ class _DashboardView extends StatelessWidget {
                   amount: s?.expense,
                   loading: loading,
                   caption: _caption(s?.period ?? ''),
-                  icon: Icons.north_east_rounded,
+                  icon: AppIcons.expense,
                   accent: AppColors.pink,
                 ),
                 SummaryCard(
@@ -171,7 +239,7 @@ class _DashboardView extends StatelessWidget {
                         ? 'Semua tagihan lunas'
                         : '${s.receivableCount} tagihan belum lunas',
                   ),
-                  icon: Icons.call_received_rounded,
+                  icon: AppIcons.receivable,
                   accent: AppColors.purple,
                   onTap: () => context.push('/receivables'),
                 ),
@@ -184,7 +252,7 @@ class _DashboardView extends StatelessWidget {
                         ? 'Semua utang lunas'
                         : '${s.payableCount} utang belum lunas',
                   ),
-                  icon: Icons.call_made_rounded,
+                  icon: AppIcons.payable,
                   accent: AppColors.orange,
                   onTap: () => context.push('/payables'),
                 ),
@@ -257,6 +325,165 @@ class _DashboardView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Penjelasan kenapa saldo belum berubah: transaksi baru masih `pending`
+/// dan baru dihitung setelah disetujui Manager.
+/// Pengingat jatuh tempo: tagihan terlambat dan yang jatuh tempo dalam
+/// beberapa hari ke depan. Ketuk untuk membuka daftar tagihan.
+class _DueReminderCard extends StatelessWidget {
+  const _DueReminderCard({
+    required this.title,
+    required this.reminder,
+    required this.color,
+    required this.icon,
+    required this.path,
+    required this.action,
+  });
+  final String title;
+  final DueReminder reminder;
+  final Color color;
+  final IconData icon;
+  final String path;
+
+  /// Kata kerja tindakan, mis. `ditagih` atau `dibayar`.
+  final String action;
+
+  @override
+  Widget build(BuildContext context) {
+    final late = reminder.overdue > 0;
+    final accent = late ? AppColors.pink : color;
+    final parts = [
+      if (reminder.overdue > 0) '${reminder.overdue} terlambat',
+      if (reminder.dueSoon > 0)
+        '${reminder.dueSoon} jatuh tempo ≤ ${DueReminder.window} hari',
+    ];
+    return Semantics(
+      button: true,
+      child: Bouncy(
+        onTap: () => context.push(path),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Color.lerp(Colors.white, accent, .10),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: accent.withValues(alpha: .35)),
+          ),
+          child: Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  SquircleIconBadge(icon: icon, bgColor: color, size: 40),
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: SquircleIconBadge(
+                      icon: AppIcons.reminder,
+                      bgColor: accent,
+                      size: 22,
+                      showShadow: false,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pengingat $title: ${parts.join(' · ')}',
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      late
+                          ? 'Segera $action agar tidak makin terlambat.'
+                          : 'Siapkan agar $action tepat waktu.',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingNotice extends StatelessWidget {
+  const _PendingNotice({required this.count, required this.isManager});
+  final int count;
+  final bool isManager;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Bouncy(
+      onTap: () => context.go('/approvals'),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Color.lerp(Colors.white, AppColors.orange, .12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.orange.withValues(alpha: .35)),
+        ),
+        child: Row(
+          children: [
+            const SquircleIconBadge(
+              icon: Icons.hourglass_top_rounded,
+              bgColor: AppColors.orange,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$count transaksi menunggu persetujuan',
+                    style: const TextStyle(
+                      color: AppColors.text,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isManager
+                        ? 'Belum masuk saldo. Ketuk untuk menyetujui.'
+                        : 'Belum masuk saldo sampai disetujui Manager.',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: AppColors.orange,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -618,17 +845,11 @@ class _BalanceCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .2),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.account_balance_wallet_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
+                      SquircleIconBadge(
+                        icon: Icons.account_balance_wallet_rounded,
+                        bgColor: Colors.white.withValues(alpha: .2),
+                        size: 34,
+                        showShadow: false,
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
@@ -679,13 +900,13 @@ class _BalanceCard extends StatelessWidget {
                       runSpacing: 10,
                       children: [
                         _FlowChip(
-                          icon: Icons.south_west_rounded,
+                          icon: AppIcons.income,
                           color: AppColors.mint,
                           label: 'Masuk bulan ini',
                           amount: s?.income,
                         ),
                         _FlowChip(
-                          icon: Icons.north_east_rounded,
+                          icon: AppIcons.expense,
                           color: AppColors.pink,
                           label: 'Keluar bulan ini',
                           amount: s?.expense,
@@ -752,10 +973,11 @@ class _FlowChip extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(icon, size: 13, color: Colors.white),
+        SquircleIconBadge(
+          icon: icon,
+          bgColor: color,
+          size: 24,
+          showShadow: false,
         ),
         const SizedBox(width: 8),
         Flexible(
@@ -801,13 +1023,13 @@ class _QuickActions extends StatelessWidget {
         ),
         (
           'Piutang',
-          Icons.call_received_rounded,
+          AppIcons.receivable,
           AppColors.purple,
           () => context.push('/receivables'),
         ),
         (
           'Utang',
-          Icons.call_made_rounded,
+          AppIcons.payable,
           AppColors.orange,
           () => context.push('/payables'),
         ),
@@ -863,26 +1085,7 @@ class _QuickAction extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color.lerp(color, Colors.white, .25)!, color],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: .35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Icon(icon, size: 22, color: Colors.white),
-            ),
+            SquircleIconBadge(icon: icon, bgColor: color, size: 46),
             const SizedBox(height: 8),
             Text(
               label,

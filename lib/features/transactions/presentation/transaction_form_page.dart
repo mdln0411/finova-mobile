@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/motion.dart';
-import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../application/transactions_controller.dart';
 import '../domain/finance_transaction.dart';
+import '../domain/transaction_receipt.dart';
+import 'widgets/receipt_viewer.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
+import '../../../core/constants/app_icons.dart';
 
 /// Form tambah/edit transaksi. `existing == null` berarti transaksi baru.
 class TransactionFormPage extends StatefulWidget {
@@ -18,11 +23,13 @@ class TransactionFormPage extends StatefulWidget {
     required this.controller,
     required this.accounts,
     required this.bookkeepingStartDate,
+    this.costCenters = const [],
     this.existing,
   });
   final TransactionsController controller;
   final List<ChartAccount> accounts;
   final DateTime bookkeepingStartDate;
+  final List<CostCenter> costCenters;
   final FinanceTransaction? existing;
 
   @override
@@ -41,7 +48,23 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   late DateTime _date = widget.existing?.date ?? dateOnly(DateTime.now());
   late String? _cash = widget.existing?.cashAccountId;
   late String? _category = widget.existing?.categoryAccountId;
+  late String? _costCenter = widget.existing?.costCenterId;
+
+  /// Foto baru yang dipilih; null = tidak mengganti.
+  ReceiptImage? _receipt;
+
+  /// Foto lama dihapus pengguna saat edit.
+  bool _removeReceipt = false;
+  bool _picking = false;
   String? _error;
+
+  bool get _hasSavedReceipt =>
+      (widget.existing?.hasReceipt ?? false) && !_removeReceipt;
+
+  /// Cost center aktif, ditambah yang sudah terpilih walau kini nonaktif.
+  List<CostCenter> get _costCenterOptions => widget.costCenters
+      .where((c) => c.isActive || c.id == widget.existing?.costCenterId)
+      .toList();
 
   bool get _isReceivablePayment => widget.existing?.receivableId != null;
 
@@ -77,6 +100,43 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     if (picked != null) setState(() => _date = dateOnly(picked));
   }
 
+  Future<void> _pickReceipt(ImageSource source) async {
+    setState(() => _picking = true);
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: ReceiptLimits.maxDimension,
+        maxHeight: ReceiptLimits.maxDimension,
+        imageQuality: ReceiptLimits.imageQuality,
+      );
+      if (file == null) return;
+      final Uint8List bytes = await file.readAsBytes();
+      final (receipt, error) = ReceiptImage.fromBytes(bytes);
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        if (receipt != null) {
+          _receipt = receipt;
+          _removeReceipt = false;
+        }
+      });
+    } on PlatformException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Kamera/galeri tidak dapat dibuka. Periksa izin aplikasi.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _clearReceipt() => setState(() {
+    _receipt = null;
+    if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
+  });
+
   Future<void> _submit() async {
     final draft = TransactionDraft(
       type: _type,
@@ -86,6 +146,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       cashAccountId: _cash ?? '',
       categoryAccountId: _category ?? '',
       receivableId: widget.existing?.receivableId,
+      costCenterId: _costCenterOptions.any((c) => c.id == _costCenter)
+          ? _costCenter
+          : null,
+      hasReceipt: _receipt != null || _hasSavedReceipt,
     );
     final error = draft.validate(
       accounts: widget.accounts,
@@ -95,8 +159,13 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     if (error != null) return;
     final existing = widget.existing;
     final ok = existing == null
-        ? await widget.controller.create(_id, draft)
-        : await widget.controller.update(existing, draft);
+        ? await widget.controller.create(_id, draft, receipt: _receipt)
+        : await widget.controller.update(
+            existing,
+            draft,
+            receipt: _receipt,
+            removeReceipt: _removeReceipt,
+          );
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pop(true);
@@ -167,7 +236,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _pickDate,
-                  icon: const Icon(Icons.event_outlined),
+                  icon: const Icon(Icons.event_rounded),
                   label: Text('Tanggal: ${formatShortDate(_date)}'),
                 ),
                 const SizedBox(height: 16),
@@ -229,6 +298,46 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String?>(
+                  key: const ValueKey('cost-center'),
+                  initialValue:
+                      _costCenterOptions.any((c) => c.id == _costCenter)
+                      ? _costCenter
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Cost center (opsional)',
+                    prefixIcon: Icon(AppIcons.costCenter),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Tanpa cost center'),
+                    ),
+                    for (final center in _costCenterOptions)
+                      DropdownMenuItem<String?>(
+                        value: center.id,
+                        child: Text(center.name),
+                      ),
+                  ],
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _costCenter = value),
+                ),
+                const SizedBox(height: 16),
+                _ReceiptSection(
+                  receipt: _receipt,
+                  hasSavedReceipt: _receipt == null && _hasSavedReceipt,
+                  busy: busy || _picking,
+                  onCamera: () => _pickReceipt(ImageSource.camera),
+                  onGallery: () => _pickReceipt(ImageSource.gallery),
+                  onClear: _clearReceipt,
+                  onViewSaved: () => showReceiptDialog(
+                    context,
+                    () => widget.controller.loadReceipt(widget.existing!),
+                  ),
+                ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: busy ? null : _submit,
@@ -278,12 +387,114 @@ class _AmountCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconBubble(
-            icon: income ? Icons.south_west_rounded : Icons.north_east_rounded,
-            color: color,
+          SquircleIconBadge(
+            icon: income ? AppIcons.income : AppIcons.expense,
+            bgColor: color,
+            size: 44,
           ),
           const SizedBox(width: 12),
           Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bagian foto bukti: ambil dari kamera/galeri, pratinjau, dan hapus.
+class _ReceiptSection extends StatelessWidget {
+  const _ReceiptSection({
+    required this.receipt,
+    required this.hasSavedReceipt,
+    required this.busy,
+    required this.onCamera,
+    required this.onGallery,
+    required this.onClear,
+    required this.onViewSaved,
+  });
+  final ReceiptImage? receipt;
+  final bool hasSavedReceipt;
+  final bool busy;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+  final VoidCallback onClear;
+  final VoidCallback onViewSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = receipt;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              SquircleIconBadge(
+                icon: AppIcons.receipt,
+                bgColor: AppColors.purple,
+                size: 36,
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Foto bukti (opsional)',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Nota, struk, atau kuitansi. Membantu Manager menyetujui lebih cepat.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          if (current != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(
+                current.bytes,
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                semanticLabel: 'Pratinjau foto bukti',
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else if (hasSavedReceipt) ...[
+            TextButton.icon(
+              onPressed: onViewSaved,
+              icon: const Icon(Icons.image_rounded, size: 18),
+              label: const Text('Lihat foto bukti tersimpan'),
+            ),
+          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: busy ? null : onCamera,
+                icon: const Icon(Icons.photo_camera_rounded, size: 18),
+                label: const Text('Kamera'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy ? null : onGallery,
+                icon: const Icon(Icons.photo_library_rounded, size: 18),
+                label: const Text('Galeri'),
+              ),
+              if (current != null || hasSavedReceipt)
+                TextButton.icon(
+                  onPressed: busy ? null : onClear,
+                  icon: const Icon(Icons.delete_rounded, size: 18),
+                  label: const Text('Hapus foto'),
+                ),
+            ],
+          ),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../company/domain/company.dart';
 import '../domain/finance_transaction.dart';
+import '../domain/transaction_receipt.dart';
 import '../domain/transactions_repository.dart';
 
 /// Daftar transaksi perusahaan + aksi pembuat dan Manager.
@@ -120,15 +121,30 @@ class TransactionsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> create(String id, TransactionDraft draft) => _run(
-    () => repository.create(companyId, id, draft),
+  Future<bool> create(
+    String id,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+  }) => _run(
+    () => repository.create(companyId, id, draft, receipt: receipt),
     'Transaksi diajukan dan menunggu persetujuan Manager.',
   );
 
-  Future<bool> update(FinanceTransaction tx, TransactionDraft draft) {
+  Future<bool> update(
+    FinanceTransaction tx,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) {
     if (!tx.canModify(userId)) return _denied();
     return _run(
-      () => repository.update(companyId, tx.id, draft),
+      () => repository.update(
+        companyId,
+        tx.id,
+        draft,
+        receipt: receipt,
+        removeReceipt: removeReceipt && tx.hasReceipt,
+      ),
       'Transaksi diperbarui.',
     );
   }
@@ -136,9 +152,19 @@ class TransactionsController extends ChangeNotifier {
   Future<bool> delete(FinanceTransaction tx) {
     if (!tx.canModify(userId)) return _denied();
     return _run(
-      () => repository.delete(companyId, tx.id),
+      () => repository.delete(companyId, tx.id, hasReceipt: tx.hasReceipt),
       'Transaksi dihapus.',
     );
+  }
+
+  /// Foto bukti transaksi; galat dibiarkan naik agar UI dapat menampilkannya.
+  Future<ReceiptImage?> loadReceipt(FinanceTransaction tx) async {
+    if (!tx.hasReceipt) return null;
+    try {
+      return await repository.fetchReceipt(companyId, tx.id);
+    } catch (error) {
+      throw TransactionFailure(_message(error));
+    }
   }
 
   Future<bool> approve(FinanceTransaction tx) {

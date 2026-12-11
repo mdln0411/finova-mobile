@@ -124,7 +124,7 @@ class _AuthPageState extends State<AuthPage> {
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: 'Nama lengkap',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
+                      prefixIcon: Icon(Icons.person_rounded),
                     ),
                   ),
                   const SizedBox(height: 18),

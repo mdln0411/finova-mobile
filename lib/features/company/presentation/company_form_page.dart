@@ -126,7 +126,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
                     decoration: InputDecoration(
                       labelText: 'Tanggal mulai pembukuan *',
                       errorText: field.errorText,
-                      suffixIcon: const Icon(Icons.calendar_today_outlined),
+                      suffixIcon: const Icon(Icons.calendar_today_rounded),
                     ),
                     child: Text(
                       _date == null

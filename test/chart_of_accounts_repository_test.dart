@@ -122,13 +122,13 @@ class ChartDocument extends Fake
 }
 
 void main() {
-  test('Repository seed 23 akun atomik, retry idempoten dan akun lama tidak ditimpa', () async {
+  test('Repository seed 24 akun atomik, retry idempoten dan akun lama tidak ditimpa', () async {
     final store = ChartStore();
     final repo = FirebaseChartOfAccountsRepository(
       firestore: store,
       auth: CompanyAuth(),
     );
-    expect(await repo.initializeDefaults('company-1'), 23);
+    expect(await repo.initializeDefaults('company-1'), 24);
     expect(store.commitCount, 1);
     final path = 'companies/company-1/chart_of_accounts/4100';
     final account = store.documents[path]!;
@@ -201,7 +201,7 @@ void main() {
       isEmpty,
     );
     store.commitFailure = null;
-    expect(await repo.initializeDefaults('company-1'), 23);
+    expect(await repo.initializeDefaults('company-1'), 24);
     expect(store.commitCount, 1);
     await expectLater(
       repo.initializeDefaults('../company-1'),
@@ -267,7 +267,7 @@ void main() {
       ),
     );
     await flushAuth();
-    expect(received.single.length, 23);
+    expect(received.single.length, 24);
     await subscription.cancel();
     expect(store.snapshots.hasListener, isFalse);
   });

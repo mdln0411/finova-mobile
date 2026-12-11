@@ -13,6 +13,7 @@ import '../../company/domain/company.dart';
 import '../../ledger/application/ledger_controller.dart';
 import '../../ledger/domain/ledger_calculator.dart';
 import '../../ledger/domain/ledger_repository.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 /// Saldo akun Kas & Bank dari transaksi yang sudah disetujui.
 class AccountsPage extends StatefulWidget {
@@ -62,7 +63,7 @@ class _AccountsPageState extends State<AccountsPage> {
             title: 'Kas & Bank',
             subtitle:
                 'Saldo dihitung dari transaksi yang sudah disetujui Manager.',
-            icon: Icons.account_balance_wallet_outlined,
+            icon: Icons.account_balance_wallet_rounded,
             color: AppColors.mint,
           ),
           const SizedBox(height: 20),
@@ -192,10 +193,10 @@ class _CashAccountTile extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     child: Row(
       children: [
-        IconBubble(
-          icon: Icons.account_balance_wallet_outlined,
-          color: color,
-          filled: false,
+        SquircleIconBadge(
+          icon: Icons.account_balance_wallet_rounded,
+          bgColor: color,
+          size: 44,
         ),
         const SizedBox(width: 12),
         Expanded(

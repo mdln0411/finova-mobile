@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/motion.dart';
 import 'dashboard_panel.dart';
+import '../../../../core/widgets/squircle_icon_badge.dart';
 
 /// Kartu ringkasan berwarna pastel sesuai [accent], dengan nominal yang
 /// menghitung naik dan efek membal saat ditekan.
@@ -64,20 +65,10 @@ class SummaryCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: .35),
-                                blurRadius: 12,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Icon(icon, size: 20, color: Colors.white),
+                        SquircleIconBadge(
+                          icon: icon,
+                          bgColor: accent,
+                          size: 40,
                         ),
                         const Spacer(),
                         if (onTap != null)

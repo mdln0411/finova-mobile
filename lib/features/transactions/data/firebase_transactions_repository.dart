@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../domain/finance_transaction.dart';
+import '../domain/transaction_receipt.dart';
 import '../domain/transactions_repository.dart';
 import 'transaction_codec.dart';
 
@@ -43,6 +44,43 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
     }
     return _collection(companyId).doc(id);
   }
+
+  /// Foto bukti disimpan terpisah agar daftar transaksi tetap ringan.
+  DocumentReference<Map<String, dynamic>> _receiptDoc(
+    String companyId,
+    String id,
+  ) {
+    _doc(companyId, id);
+    return _store
+        .collection('companies')
+        .doc(companyId)
+        .collection('transaction_receipts')
+        .doc(id);
+  }
+
+  static Map<String, dynamic> _receiptValues(
+    ReceiptImage receipt,
+    String uid,
+  ) => {
+    'image': receipt.base64Data,
+    'contentType': receipt.contentType,
+    'createdBy': uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  };
+
+  static TransactionDraft _withReceiptFlag(TransactionDraft draft, bool has) =>
+      TransactionDraft(
+        type: draft.type,
+        amount: draft.amount,
+        date: draft.date,
+        description: draft.description,
+        cashAccountId: draft.cashAccountId,
+        categoryAccountId: draft.categoryAccountId,
+        receivableId: draft.receivableId,
+        payableId: draft.payableId,
+        costCenterId: draft.costCenterId,
+        hasReceipt: has,
+      );
 
   TransactionFailure _failure(Object error) {
     if (error is TransactionFailure) return error;
@@ -113,41 +151,90 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
   String newTransactionId(String companyId) => _collection(companyId).doc().id;
 
   @override
-  Future<void> create(String companyId, String id, TransactionDraft draft) =>
-      _guard(() async {
-        final uid = _uid(companyId);
-        final ref = _doc(companyId, id);
-        await _store.runTransaction((transaction) async {
-          final existing = await transaction.get(ref);
-          // Retry setelah commit sebelumnya berhasil: jangan tulis ulang.
-          if (existing.exists) {
-            if (existing.data()?['createdBy'] == uid) return;
-            throw const TransactionFailure('ID transaksi sudah digunakan.');
-          }
-          transaction.set(ref, {
-            ...TransactionCodec.draftValues(draft),
-            'status': TransactionStatus.pending.name,
-            'createdBy': uid,
-            'createdAt': FieldValue.serverTimestamp(),
-            'approvedBy': null,
-            'approvedAt': null,
-            'rejectReason': null,
-          });
-        });
+  Future<void> create(
+    String companyId,
+    String id,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+  }) => _guard(() async {
+    final uid = _uid(companyId);
+    final ref = _doc(companyId, id);
+    final values = TransactionCodec.draftValues(
+      _withReceiptFlag(draft, receipt != null),
+    );
+    await _store.runTransaction((transaction) async {
+      final existing = await transaction.get(ref);
+      // Retry setelah commit sebelumnya berhasil: jangan tulis ulang.
+      if (existing.exists) {
+        if (existing.data()?['createdBy'] == uid) return;
+        throw const TransactionFailure('ID transaksi sudah digunakan.');
+      }
+      transaction.set(ref, {
+        ...values,
+        'status': TransactionStatus.pending.name,
+        'createdBy': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+        'approvedBy': null,
+        'approvedAt': null,
+        'rejectReason': null,
       });
+      if (receipt != null) {
+        transaction.set(
+          _receiptDoc(companyId, id),
+          _receiptValues(receipt, uid),
+        );
+      }
+    });
+  });
 
   @override
-  Future<void> update(String companyId, String id, TransactionDraft draft) =>
+  Future<void> update(
+    String companyId,
+    String id,
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) => _guard(() async {
+    final uid = _uid(companyId);
+    final hasReceipt = receipt != null || (draft.hasReceipt && !removeReceipt);
+    final batch = _store.batch();
+    batch.update(
+      _doc(companyId, id),
+      TransactionCodec.draftValues(_withReceiptFlag(draft, hasReceipt)),
+    );
+    if (receipt != null) {
+      batch.set(_receiptDoc(companyId, id), _receiptValues(receipt, uid));
+    } else if (removeReceipt) {
+      batch.delete(_receiptDoc(companyId, id));
+    }
+    await batch.commit();
+  });
+
+  @override
+  Future<void> delete(String companyId, String id, {bool hasReceipt = false}) =>
       _guard(() async {
         _uid(companyId);
-        await _doc(companyId, id).update(TransactionCodec.draftValues(draft));
+        final batch = _store.batch();
+        batch.delete(_doc(companyId, id));
+        if (hasReceipt) batch.delete(_receiptDoc(companyId, id));
+        await batch.commit();
       });
 
   @override
-  Future<void> delete(String companyId, String id) => _guard(() async {
-    _uid(companyId);
-    await _doc(companyId, id).delete();
-  });
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id) async {
+    try {
+      _uid(companyId);
+      final snapshot = await _receiptDoc(companyId, id).get().timeout(_timeout);
+      final data = snapshot.data();
+      if (data == null) return null;
+      final image = data['image'];
+      final type = data['contentType'];
+      if (image is! String || type is! String) return null;
+      return ReceiptImage(base64Data: image, contentType: type);
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 
   @override
   Future<void> approve(String companyId, String id) => _guard(() async {

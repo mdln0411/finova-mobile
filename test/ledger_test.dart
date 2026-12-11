@@ -323,13 +323,13 @@ void main() {
     );
     final all = [...defaultChartOfAccounts, inactive];
     final result = cashBankAccounts(all);
-    // 1200 = Bank; 1300 = Piutang usaha (bukan Kas/Bank).
-    expect(result.map((a) => a.code), ['1100', '1150', '1200']);
-    expect(all.where(isCashBankAccount).length, 3);
+    // 1200 = Bank; 1210 = E-wallet; 1300 = Piutang usaha (bukan Kas/Bank).
+    expect(result.map((a) => a.code), ['1100', '1150', '1200', '1210']);
+    expect(all.where(isCashBankAccount).length, 4);
     // Form transaksi hanya menawarkan yang aktif.
     expect(
       all.where((a) => isCashBankAccount(a) && a.isActive).map((a) => a.code),
-      ['1100', '1200'],
+      ['1100', '1200', '1210'],
     );
   });
 

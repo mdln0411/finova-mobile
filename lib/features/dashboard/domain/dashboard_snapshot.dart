@@ -13,6 +13,8 @@ class DashboardSnapshot {
     required this.receivableCount,
     this.payables = 0,
     this.payableCount = 0,
+    this.receivableReminder = const DueReminder(),
+    this.payableReminder = const DueReminder(),
     required this.activity,
     required this.recentTransactions,
   });
@@ -36,9 +38,26 @@ class DashboardSnapshot {
   final int payables;
   final int payableCount;
 
+  /// Pengingat jatuh tempo tagihan yang masih punya sisa.
+  final DueReminder receivableReminder;
+  final DueReminder payableReminder;
+
   /// Arus kas per minggu pada [period].
   final List<CashActivity> activity;
   final List<RecentTransaction> recentTransactions;
+}
+
+/// Jumlah tagihan disetujui yang belum lunas: jatuh tempo dalam
+/// [DueReminder.window] hari ke depan (termasuk hari ini) dan yang terlambat.
+class DueReminder {
+  const DueReminder({this.dueSoon = 0, this.overdue = 0});
+
+  static const window = 7;
+
+  final int dueSoon;
+  final int overdue;
+
+  bool get isEmpty => dueSoon == 0 && overdue == 0;
 }
 
 class CashActivity {

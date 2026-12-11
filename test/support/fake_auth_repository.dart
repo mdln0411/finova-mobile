@@ -14,6 +14,8 @@ import 'package:finova/features/auth/domain/auth_repository.dart';
 import 'package:finova/features/auth/domain/auth_user.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_cost_centers_repository.dart';
+
 const testUser = AuthUser(
   uid: 'test-user',
   email: 'andi@example.com',
@@ -163,5 +165,6 @@ Future<FinovaApp> authenticatedApp() async {
     ledgerRepository: FakeLedgerRepository(),
     receivablesRepository: receivables,
     payablesRepository: payables,
+    costCentersRepository: FakeCostCentersRepository(),
   );
 }

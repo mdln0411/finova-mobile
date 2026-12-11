@@ -16,6 +16,8 @@ import '../../receivables/domain/receivables_repository.dart';
 import '../application/reports_controller.dart';
 import '../data/report_pdf.dart';
 import '../domain/financial_report.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
+import '../../../core/constants/app_icons.dart';
 
 /// Laporan keuangan sederhana: laba rugi, neraca, arus kas, dan export PDF.
 class ReportsPage extends StatefulWidget {
@@ -139,7 +141,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    : const Icon(Icons.picture_as_pdf_rounded, size: 18),
                 label: const Text('Export PDF'),
               ),
             ],
@@ -253,12 +255,12 @@ class _HighlightCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _HighlightPill(
-                      icon: Icons.account_balance_wallet_outlined,
+                      icon: Icons.account_balance_wallet_rounded,
                       label:
                           'Kas akhir ${formatRupiah(report.cashFlow.closingCash)}',
                     ),
                     _HighlightPill(
-                      icon: Icons.account_balance_outlined,
+                      icon: Icons.account_balance_rounded,
                       label:
                           'Aset ${formatRupiah(report.balanceSheet.totalAssets)}',
                     ),
@@ -326,7 +328,7 @@ class _Section extends StatelessWidget {
         children: [
           Row(
             children: [
-              IconBubble(icon: icon, color: color, size: 40),
+              SquircleIconBadge(icon: icon, bgColor: color, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -443,7 +445,7 @@ class _IncomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Laba Rugi',
-    icon: Icons.trending_up_rounded,
+    icon: AppIcons.profitLoss,
     color: AppColors.mint,
     children: [
       const _Group('Pendapatan'),
@@ -508,7 +510,7 @@ class _CashFlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Arus Kas',
-    icon: Icons.swap_vert_rounded,
+    icon: AppIcons.cashFlow,
     color: AppColors.sky,
     children: [
       _Row('Saldo kas awal', flow.openingCash),

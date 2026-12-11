@@ -19,6 +19,7 @@ import '../domain/payable_status.dart';
 import '../domain/payables_repository.dart';
 import 'payable_detail_page.dart';
 import 'payable_form_page.dart';
+import '../../../core/constants/app_icons.dart';
 
 class PayablesPage extends StatefulWidget {
   const PayablesPage({
@@ -148,19 +149,19 @@ class _PayablesPageState extends State<PayablesPage> {
       remaining: settlement.remaining,
       dueDate: formatShortDate(payable.dueDate),
       statusLabel: payable.statusLabel(settlement),
-      icon: Icons.call_made_rounded,
+      icon: AppIcons.payable,
       color: _accent,
       onTap: () => _openDetail(payable),
       actions: [
         if (canEdit) ...[
           TextButton.icon(
             onPressed: _controller.busy ? null : () => _openForm(payable),
-            icon: const Icon(Icons.edit_outlined, size: 18),
+            icon: const Icon(Icons.edit_rounded, size: 18),
             label: const Text('Edit'),
           ),
           TextButton.icon(
             onPressed: _controller.busy ? null : () => _delete(payable),
-            icon: const Icon(Icons.delete_outline, size: 18),
+            icon: const Icon(Icons.delete_rounded, size: 18),
             label: const Text('Hapus'),
           ),
         ],
@@ -194,7 +195,7 @@ class _PayablesPageState extends State<PayablesPage> {
           PageHeader(
             title: 'Utang',
             subtitle: 'Pantau tagihan pemasok dan catat pembayaran setelah utang disetujui.',
-            icon: Icons.call_made_rounded,
+            icon: AppIcons.payable,
             color: _accent,
             trailing: _controller.loading
                 ? null

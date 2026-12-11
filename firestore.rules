@@ -247,13 +247,72 @@ service cloud.firestore {
           && ((resource.data.createdBy == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'type', 'amount', 'date', 'description', 'cashAccountId',
-                'categoryAccountId'])
+                'categoryAccountId', 'costCenterId', 'hasReceipt'])
               && validTransactionBody(companyId))
             || (manager(companyId) && validDecision()));
         allow delete: if activeCompany(companyId)
           && resource.data.status == 'pending'
           && resource.data.createdBy == request.auth.uid;
       }
+
+      // Foto bukti transaksi (base64, maks ~650 KB). Ditulis bersama
+      // transaksinya oleh pembuat selama `pending`; dibaca anggota aktif.
+      // Listing ditolak agar daftar tidak mengunduh semua foto.
+      match /transaction_receipts/{txId} {
+        allow get: if activeCompany(companyId);
+        allow list: if false;
+        // set() pada dokumen yang sudah ada (ganti foto) dievaluasi sebagai
+        // update, jadi syaratnya sama dengan create.
+        allow create, update: if activeCompany(companyId)
+          && validReceipt(companyId, txId);
+        allow delete: if activeCompany(companyId)
+          && resource.data.createdBy == request.auth.uid
+          && (!existsAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId))
+            || (getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data.get('hasReceipt', false) == false));
+      }
+
+      // Cost center: pengelompokan transaksi (divisi/proyek/cabang).
+      // Dikelola Manager; dinonaktifkan, tidak dihapus, agar transaksi lama
+      // tetap merujuk ke dokumen yang ada.
+      match /cost_centers/{costCenterId} {
+        allow get, list: if activeCompany(companyId);
+        allow create: if manager(companyId)
+          && request.resource.data.keys().hasAll(['name', 'isActive',
+            'createdBy', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'isActive',
+            'createdBy', 'createdAt', 'updatedAt'])
+          && validCostCenterName(request.resource.data.name)
+          && request.resource.data.isActive == true
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if manager(companyId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isActive', 'updatedAt'])
+          && request.resource.data.isActive is bool
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    function validReceipt(companyId, txId) {
+      let d = request.resource.data;
+      let tx = getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data;
+      return d.keys().hasAll(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.keys().hasOnly(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.image is string && d.image.size() >= 1 && d.image.size() <= 900000
+        && d.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && d.createdBy == request.auth.uid
+        && d.createdAt == request.time
+        && tx.createdBy == request.auth.uid
+        && tx.status == 'pending'
+        && tx.hasReceipt == true;
+    }
+
+    function validCostCenterName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 60
+        && name.matches('^[^[:space:]]([^\\r\\n\\t]*[^[:space:]])$');
     }
 
     function activeCompany(companyId) {
@@ -274,8 +333,13 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'amount', 'date', 'description',
           'cashAccountId', 'categoryAccountId', 'status', 'createdBy',
           'createdAt', 'approvedBy', 'approvedAt', 'rejectReason',
-          'receivableId', 'payableId'])
+          'receivableId', 'payableId', 'costCenterId', 'hasReceipt'])
         && d.type in ['income', 'expense']
+        && d.get('hasReceipt', false) is bool
+        && (d.get('costCenterId', null) == null
+          || (d.costCenterId is string && d.costCenterId.size() >= 1
+            && d.costCenterId.size() <= 64
+            && get(/databases/$(database)/documents/companies/$(companyId)/cost_centers/$(d.costCenterId)).data.isActive == true))
         && d.amount is int && d.amount > 0 && d.amount <= 999999999999999
         && d.date is timestamp
         && d.date >= get(/databases/$(database)/documents/companies/$(companyId)).data.bookkeepingStartDate

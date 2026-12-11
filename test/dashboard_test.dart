@@ -5,11 +5,17 @@ import 'package:finova/features/dashboard/domain/dashboard_calculator.dart';
 import 'package:finova/features/payables/domain/payable.dart';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
+import 'package:finova/app/theme/app_theme.dart';
+import 'package:finova/features/company/domain/company.dart';
+import 'package:finova/features/dashboard/presentation/dashboard_page.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_chart_of_accounts_repository.dart';
+import 'support/fake_company_repository.dart';
 import 'support/fake_ledger_repository.dart';
 import 'support/fake_receivables_repository.dart';
+import 'support/fake_transactions_repository.dart';
 
 FinanceTransaction tx(
   String id, {
@@ -272,6 +278,81 @@ void main() {
       expect(c.loadError, isNull);
       expect(c.snapshot, isNotNull);
       c.dispose();
+    });
+  });
+
+  group('Keterangan transaksi pending di beranda', () {
+    Future<void> pump(
+      WidgetTester tester,
+      FakeTransactionsRepository transactions,
+      CompanyRole role,
+    ) async {
+      final ledger = FakeLedgerRepository();
+      final receivables = FakeReceivablesRepository();
+      addTearDown(ledger.dispose);
+      addTearDown(receivables.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: DashboardPage(
+              key: UniqueKey(),
+              company: CompanyContext(company: testCompany.company, role: role),
+              ledgerRepository: ledger,
+              chartRepository: FakeChartOfAccountsRepository()
+                ..accounts = defaultChartOfAccounts,
+              receivablesRepository: receivables,
+              transactionsRepository: transactions,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('muncul untuk transaksi pending, sesuai peran', (tester) async {
+      final transactions = FakeTransactionsRepository()
+        ..items = [
+          tx(
+            'p1',
+            date: DateTime.utc(2026, 11, 2),
+            status: TransactionStatus.pending,
+          ),
+          tx(
+            'p2',
+            date: DateTime.utc(2026, 11, 3),
+            status: TransactionStatus.pending,
+          ),
+          tx('a1', date: DateTime.utc(2026, 11, 4)),
+        ];
+      await pump(tester, transactions, CompanyRole.manager);
+      expect(find.text('2 transaksi menunggu persetujuan'), findsOneWidget);
+      expect(
+        find.text('Belum masuk saldo. Ketuk untuk menyetujui.'),
+        findsOneWidget,
+      );
+
+      await pump(tester, transactions, CompanyRole.finance);
+      expect(
+        find.text('Belum masuk saldo sampai disetujui Manager.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tersembunyi bila tidak ada pending atau gagal dimuat', (
+      tester,
+    ) async {
+      final transactions = FakeTransactionsRepository()
+        ..items = [tx('a1', date: DateTime.utc(2026, 11, 4))];
+      await pump(tester, transactions, CompanyRole.manager);
+      expect(find.textContaining('menunggu persetujuan'), findsNothing);
+
+      final failing = FakeTransactionsRepository()
+        ..readFailure = const TransactionFailure('Akses ditolak.');
+      await pump(tester, failing, CompanyRole.manager);
+      expect(find.textContaining('menunggu persetujuan'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/motion.dart';
@@ -6,11 +8,14 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../application/transactions_controller.dart';
 import '../domain/finance_transaction.dart';
 import '../domain/transactions_repository.dart';
 import 'transaction_form_page.dart';
+import 'widgets/receipt_viewer.dart';
 import 'widgets/transaction_tile.dart';
+import '../../../core/constants/app_icons.dart';
 
 class TransactionsPage extends StatefulWidget {
   const TransactionsPage({
@@ -19,11 +24,13 @@ class TransactionsPage extends StatefulWidget {
     required this.userId,
     required this.repository,
     required this.chartRepository,
+    this.costCentersRepository,
   });
   final CompanyContext company;
   final String? userId;
   final TransactionsRepository repository;
   final ChartOfAccountsRepository chartRepository;
+  final CostCentersRepository? costCentersRepository;
   @override
   State<TransactionsPage> createState() => _TransactionsPageState();
 }
@@ -41,8 +48,31 @@ class _TransactionsPageState extends State<TransactionsPage> {
     canInitialize: false,
   );
 
+  List<CostCenter> _costCenters = const [];
+  StreamSubscription<List<CostCenter>>? _ccSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = widget.costCentersRepository;
+    // Cost center opsional: gagal dimuat cukup membuat pilihan kosong.
+    _ccSubscription = repo?.watchCostCenters(widget.company.company.id).listen((
+      items,
+    ) {
+      if (mounted) setState(() => _costCenters = items);
+    }, onError: (Object _) {});
+  }
+
+  String? _costCenterName(String? id) => id == null
+      ? null
+      : _costCenters.where((c) => c.id == id).firstOrNull?.name;
+
+  void _viewReceipt(FinanceTransaction tx) =>
+      showReceiptDialog(context, () => _controller.loadReceipt(tx));
+
   @override
   void dispose() {
+    unawaited(_ccSubscription?.cancel());
     _controller.dispose();
     _accounts.dispose();
     super.dispose();
@@ -61,6 +91,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           controller: _controller,
           accounts: _accounts.accounts,
           bookkeepingStartDate: widget.company.company.bookkeepingStartDate,
+          costCenters: _costCenters,
           existing: existing,
         ),
       ),
@@ -97,12 +128,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
           onPressed: _controller.busy || _accounts.loading
               ? null
               : () => _openForm(tx),
-          icon: const Icon(Icons.edit_outlined, size: 18),
+          icon: const Icon(Icons.edit_rounded, size: 18),
           label: const Text('Edit'),
         ),
         TextButton.icon(
           onPressed: _controller.busy ? null : () => _confirmDelete(tx),
-          icon: const Icon(Icons.delete_outline, size: 18),
+          icon: const Icon(Icons.delete_rounded, size: 18),
           label: const Text('Hapus'),
         ),
       ],
@@ -120,7 +151,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           const PageHeader(
             title: 'Transaksi',
             subtitle: 'Pemasukan dan pengeluaran baru berstatus Menunggu sampai disetujui Manager.',
-            icon: Icons.swap_horiz_rounded,
+            icon: AppIcons.transactions,
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
@@ -189,6 +220,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 child: TransactionTile(
                   transaction: tx,
                   accountName: _accountName,
+                  costCenterName: _costCenterName(tx.costCenterId),
+                  onViewReceipt: () => _viewReceipt(tx),
                   footer: _ownerActions(tx),
                 ),
               ),

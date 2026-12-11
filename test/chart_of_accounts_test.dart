@@ -21,10 +21,10 @@ void main() {
     'Default chart lengkap lima tipe, kode unik dan saldo normal konsisten',
     () {
       ChartAccount.validateChart(defaultChartOfAccounts);
-      expect(defaultChartOfAccounts.length, 23);
+      expect(defaultChartOfAccounts.length, 24);
       expect(
         defaultChartOfAccounts.map((account) => account.code).toSet().length,
-        23,
+        24,
       );
       expect(
         defaultChartOfAccounts.where((account) => !account.isPosting).length,
@@ -158,7 +158,7 @@ void main() {
       repo.writeDelay!.complete();
       expect(await first, isTrue);
       await flushAuth();
-      expect(controller.accounts.length, 23);
+      expect(controller.accounts.length, 24);
       controller.setFilter(AccountType.revenue);
       expect(controller.visibleAccounts.length, 4);
       expect(
@@ -168,7 +168,7 @@ void main() {
         isTrue,
       );
       expect(await controller.initializeDefaults(), isTrue);
-      expect(controller.accounts.length, 23);
+      expect(controller.accounts.length, 24);
       expect(controller.notice, contains('sudah tersedia'));
       expect(repo.requestedCompany, 'company-1');
     },

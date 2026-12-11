@@ -61,6 +61,8 @@ class FinanceTransaction {
     this.rejectReason,
     this.receivableId,
     this.payableId,
+    this.costCenterId,
+    this.hasReceipt = false,
   });
   final String id;
   final TransactionType type;
@@ -82,6 +84,12 @@ class FinanceTransaction {
   final String? receivableId;
   final String? payableId;
 
+  /// Cost center (divisi/proyek/cabang) opsional untuk pengelompokan.
+  final String? costCenterId;
+
+  /// True bila foto bukti tersimpan di `transaction_receipts/{id}`.
+  final bool hasReceipt;
+
   bool get isPending => status == TransactionStatus.pending;
   bool canModify(String? uid) => isPending && uid != null && createdBy == uid;
 
@@ -94,6 +102,8 @@ class FinanceTransaction {
     categoryAccountId: categoryAccountId,
     receivableId: receivableId,
     payableId: payableId,
+    costCenterId: costCenterId,
+    hasReceipt: hasReceipt,
   );
 }
 
@@ -107,6 +117,8 @@ class TransactionDraft {
     required this.categoryAccountId,
     this.receivableId,
     this.payableId,
+    this.costCenterId,
+    this.hasReceipt = false,
   });
   final TransactionType type;
   final int amount;
@@ -116,6 +128,8 @@ class TransactionDraft {
   final String categoryAccountId;
   final String? receivableId;
   final String? payableId;
+  final String? costCenterId;
+  final bool hasReceipt;
 
   /// Validasi client untuk UX. Rules tetap menjadi pengaman utama.
   String? validate({
