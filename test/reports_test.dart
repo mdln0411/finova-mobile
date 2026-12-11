@@ -1,4 +1,5 @@
 import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accounts.dart';
+import 'package:finova/features/cost_centers/domain/cost_center.dart';
 import 'package:finova/features/payables/domain/payable.dart';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/reports/domain/financial_report.dart';
@@ -13,6 +14,7 @@ FinanceTransaction tx(
   String? category,
   String? receivableId,
   String? payableId,
+  String? costCenterId,
   TransactionStatus status = TransactionStatus.approved,
 }) => FinanceTransaction(
   id: id,
@@ -25,6 +27,7 @@ FinanceTransaction tx(
       category ?? (type == TransactionType.income ? '4100' : '5900'),
   receivableId: receivableId,
   payableId: payableId,
+  costCenterId: costCenterId,
   status: status,
   createdBy: 'u',
   createdAt: date,
@@ -149,5 +152,86 @@ void main() {
     expect(r.cashFlow.inflows.single.code, receivableAccountCode);
     expect(r.cashFlow.outflows.single.code, payableAccountCode);
     expect(r.cashFlow.closingCash, 200000);
+  });
+
+  test('laba rugi per cost center hanya transaksi periode', () {
+    final r = FinancialReportCalculator.build(
+      accounts: defaultChartOfAccounts,
+      costCenters: const [
+        CostCenter(id: 'cc-b', name: 'Cabang Bandung', isActive: true),
+        CostCenter(id: 'cc-a', name: 'Proyek Alpha', isActive: false),
+      ],
+      transactions: [
+        tx(
+          '1',
+          type: TransactionType.income,
+          amount: 900,
+          date: nov,
+          costCenterId: 'cc-a',
+        ),
+        tx(
+          '2',
+          type: TransactionType.expense,
+          amount: 400,
+          date: nov,
+          costCenterId: 'cc-a',
+        ),
+        tx(
+          '3',
+          type: TransactionType.expense,
+          amount: 250,
+          date: nov,
+          costCenterId: 'cc-b',
+        ),
+        tx('4', type: TransactionType.income, amount: 100, date: nov),
+        tx(
+          '5',
+          type: TransactionType.income,
+          amount: 70,
+          date: nov,
+          costCenterId: 'hilang',
+        ),
+        // Di luar periode, pending, dan pelunasan piutang diabaikan.
+        tx(
+          '6',
+          type: TransactionType.income,
+          amount: 1,
+          date: oct,
+          costCenterId: 'cc-a',
+        ),
+        tx(
+          '7',
+          type: TransactionType.income,
+          amount: 1,
+          date: nov,
+          costCenterId: 'cc-a',
+          status: TransactionStatus.pending,
+        ),
+        tx(
+          '8',
+          type: TransactionType.income,
+          amount: 1,
+          date: nov,
+          costCenterId: 'cc-a',
+          category: receivableAccountCode,
+          receivableId: 'r',
+        ),
+      ],
+      from: from,
+      to: to,
+    );
+    final lines = r.costCenters.lines;
+    expect(lines.map((l) => l.name), [
+      'Cabang Bandung',
+      'Cost center terhapus',
+      'Proyek Alpha',
+      noCostCenterLabel,
+    ]);
+    expect(lines[0].net, -250);
+    expect(lines[2].revenue, 900);
+    expect(lines[2].expense, 400);
+    expect(lines[2].transactionCount, 2);
+    expect(lines[3].revenue, 100);
+    expect(r.costCenters.totalNet, r.incomeStatement.netIncome);
   });
 }

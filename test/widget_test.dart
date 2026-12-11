@@ -79,7 +79,7 @@ void main() {
               : destination == AppDestination.ledger
               ? 'Kategori akun belum tersedia. Minta Manager menyiapkannya.'
               : destination == AppDestination.accounts
-              ? 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.'
+              ? 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun atau menambah rekening.'
               : destination == AppDestination.receivables
               ? 'Piutang'
               : destination == AppDestination.payables

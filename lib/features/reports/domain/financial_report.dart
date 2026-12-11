@@ -1,4 +1,5 @@
 import '../../chart_of_accounts/domain/chart_account.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../../ledger/domain/ledger_calculator.dart';
 import '../../payables/domain/payable.dart';
 import '../../receivables/domain/receivable.dart';
@@ -66,6 +67,38 @@ class CashFlowStatement {
   int get closingCash => openingCash + netCashFlow;
 }
 
+/// Pendapatan dan beban satu cost center selama periode.
+class CostCenterLine {
+  const CostCenterLine({
+    required this.costCenterId,
+    required this.name,
+    required this.revenue,
+    required this.expense,
+    required this.transactionCount,
+  });
+
+  /// Null untuk transaksi tanpa cost center.
+  final String? costCenterId;
+  final String name;
+  final int revenue;
+  final int expense;
+  final int transactionCount;
+
+  int get net => revenue - expense;
+}
+
+/// Laba rugi per cost center. Hanya transaksi approved berkategori
+/// Pendapatan (4xxx) atau Beban (5xxx); piutang/utang tidak punya cost
+/// center sehingga tidak ikut, begitu pula pelunasannya.
+class CostCenterStatement {
+  const CostCenterStatement({required this.lines});
+  final List<CostCenterLine> lines;
+
+  int get totalRevenue => lines.fold(0, (s, l) => s + l.revenue);
+  int get totalExpense => lines.fold(0, (s, l) => s + l.expense);
+  int get totalNet => totalRevenue - totalExpense;
+}
+
 class FinancialReport {
   const FinancialReport({
     required this.from,
@@ -73,13 +106,18 @@ class FinancialReport {
     required this.incomeStatement,
     required this.balanceSheet,
     required this.cashFlow,
+    this.costCenters = const CostCenterStatement(lines: []),
   });
   final DateTime from;
   final DateTime to;
   final IncomeStatement incomeStatement;
   final BalanceSheet balanceSheet;
   final CashFlowStatement cashFlow;
+  final CostCenterStatement costCenters;
 }
+
+/// Label untuk transaksi tanpa cost center.
+const noCostCenterLabel = 'Tanpa cost center';
 
 int _sum(List<ReportLine> lines) => lines.fold(0, (s, l) => s + l.amount);
 
@@ -91,6 +129,7 @@ abstract final class FinancialReportCalculator {
     required Iterable<FinanceTransaction> transactions,
     Iterable<Receivable> receivables = const [],
     Iterable<Payable> payables = const [],
+    Iterable<CostCenter> costCenters = const [],
     required DateTime from,
     required DateTime to,
   }) {
@@ -178,6 +217,55 @@ abstract final class FinancialReportCalculator {
         inflows: flowLines(inflow),
         outflows: flowLines(outflow),
       ),
+      costCenters: _costCenterStatement(transactions, costCenters, start, end),
     );
+  }
+
+  static CostCenterStatement _costCenterStatement(
+    Iterable<FinanceTransaction> transactions,
+    Iterable<CostCenter> costCenters,
+    DateTime start,
+    DateTime end,
+  ) {
+    final names = {for (final c in costCenters) c.id: c.name};
+    final revenue = <String?, int>{};
+    final expense = <String?, int>{};
+    final count = <String?, int>{};
+    for (final tx in transactions) {
+      if (tx.status != TransactionStatus.approved) continue;
+      final date = dateOnly(tx.date);
+      if (date.isBefore(start) || date.isAfter(end)) continue;
+      final category = tx.categoryAccountId;
+      final key = tx.costCenterId;
+      if (tx.type == TransactionType.income && category.startsWith('4')) {
+        revenue[key] = (revenue[key] ?? 0) + tx.amount;
+      } else if (tx.type == TransactionType.expense &&
+          category.startsWith('5')) {
+        expense[key] = (expense[key] ?? 0) + tx.amount;
+      } else {
+        continue;
+      }
+      count[key] = (count[key] ?? 0) + 1;
+    }
+    final lines =
+        [
+          for (final key in count.keys)
+            CostCenterLine(
+              costCenterId: key,
+              name: key == null
+                  ? noCostCenterLabel
+                  : names[key] ?? 'Cost center terhapus',
+              revenue: revenue[key] ?? 0,
+              expense: expense[key] ?? 0,
+              transactionCount: count[key]!,
+            ),
+        ]..sort((a, b) {
+          // Tanpa cost center selalu di akhir.
+          if ((a.costCenterId == null) != (b.costCenterId == null)) {
+            return a.costCenterId == null ? 1 : -1;
+          }
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+    return CostCenterStatement(lines: lines);
   }
 }

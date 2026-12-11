@@ -246,6 +246,15 @@ test('COA: Manager dapat menyiapkan 23 akun dan retry/concurrent initialization 
   const snapshot = await assertSucceeds(getDocs(collection(store, 'companies', 'manager', 'chart_of_accounts')));
   if (snapshot.size !== 23) throw new Error('Jumlah akun tidak sesuai');
 });
+test('COA: Manager menambah rekening Kas/Bank kustom; kode terpakai tidak dapat ditimpa', async () => {
+  await seedCompany();
+  const store = db('manager');
+  await assertSucceeds(initializeChart(store));
+  await assertSucceeds(setDoc(chartRef(store, '1201'), { ...chartAccount('1201'), name: 'Bank BCA' }));
+  await assertSucceeds(setDoc(chartRef(store, '1101'), { ...chartAccount('1101'), name: 'Kas cabang' }));
+  await assertFails(setDoc(chartRef(store, '1201'), { ...chartAccount('1201'), name: 'Bank lain' }));
+  await assertFails(setDoc(chartRef(store, '1202'), { ...chartAccount('1202'), parentCode: '2000' }));
+});
 test('COA: Finance aktif membaca daftar tetapi tidak membuat, memperbarui atau menghapus akun', async () => {
   await seedInvitation(); await assertSucceeds(accept(db('finance')));
   await assertSucceeds(initializeChart(db('manager')));

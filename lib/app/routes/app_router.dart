@@ -278,7 +278,9 @@ GoRouter createAppRouter({
             path: '/accounts',
             builder: (context, state) => companyScoped(
               (current) => AccountsPage(
-                key: ValueKey('cash:${current.company.id}'),
+                key: ValueKey(
+                  'cash:${current.company.id}:${current.role.name}',
+                ),
                 company: current,
                 repository: glRepository,
                 chartRepository: coaRepository,
@@ -310,6 +312,7 @@ GoRouter createAppRouter({
                 chartRepository: coaRepository,
                 receivablesRepository: arRepository,
                 payablesRepository: apRepository,
+                costCentersRepository: ccRepository,
               ),
             ),
           ),

@@ -7,6 +7,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
+import '../../chart_of_accounts/domain/cash_bank_account.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
@@ -15,7 +16,8 @@ import '../../ledger/domain/ledger_calculator.dart';
 import '../../ledger/domain/ledger_repository.dart';
 import '../../../core/widgets/squircle_icon_badge.dart';
 
-/// Saldo akun Kas & Bank dari transaksi yang sudah disetujui.
+/// Saldo akun Kas & Bank dari transaksi yang sudah disetujui. Manager dapat
+/// menambah rekening sendiri (mis. "Bank BCA", "Kas cabang").
 class AccountsPage extends StatefulWidget {
   const AccountsPage({
     super.key,
@@ -41,11 +43,56 @@ class _AccountsPageState extends State<AccountsPage> {
     canInitialize: false,
   );
 
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+
+  bool get _isManager => widget.company.role == CompanyRole.manager;
+
   @override
   void dispose() {
     _ledger.dispose();
     _accounts.dispose();
     super.dispose();
+  }
+
+  Future<void> _add() async {
+    final result = await showDialog<(CashBankKind, String)>(
+      context: context,
+      builder: (_) => const _AddCashBankDialog(),
+    );
+    if (result == null || !mounted) return;
+    final (kind, name) = result;
+    final code = nextCashBankCode(_accounts.accounts, kind);
+    if (code == null) {
+      setState(() {
+        _notice = null;
+        _error = 'Kode ${kind.label} sudah penuh (maksimal 99 rekening).';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.chartRepository.createAccount(
+        widget.company.company.id,
+        newCashBankAccount(code: code, name: name),
+      );
+      if (mounted) {
+        setState(() => _notice = 'Rekening "$name" ($code) ditambahkan.');
+      }
+    } on ChartOfAccountsFailure catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Rekening belum dapat ditambahkan. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -67,6 +114,24 @@ class _AccountsPageState extends State<AccountsPage> {
             color: AppColors.mint,
           ),
           const SizedBox(height: 20),
+          if (_isManager &&
+              !_accounts.loading &&
+              _accounts.loadError == null) ...[
+            FilledButton.icon(
+              key: const ValueKey('cash-add'),
+              onPressed: _busy ? null : _add,
+              icon: _busy
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add_rounded),
+              label: const Text('Tambah rekening'),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_error != null) AuthMessage(message: _error!),
+          if (_notice != null) AuthMessage(message: _notice!, isError: false),
           if (_ledger.loading || _accounts.loading)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -84,7 +149,9 @@ class _AccountsPageState extends State<AccountsPage> {
             ),
           ] else if (cashAccounts.isEmpty)
             const EmptyState(
-              message: 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.',
+              message:
+                  'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan '
+                  'kategori akun atau menambah rekening.',
             )
           else ...[
             FadeSlideIn(child: _TotalCard(total: total)),
@@ -104,6 +171,86 @@ class _AccountsPageState extends State<AccountsPage> {
         ],
       );
     },
+  );
+}
+
+class _AddCashBankDialog extends StatefulWidget {
+  const _AddCashBankDialog();
+
+  @override
+  State<_AddCashBankDialog> createState() => _AddCashBankDialogState();
+}
+
+class _AddCashBankDialogState extends State<_AddCashBankDialog> {
+  final _name = TextEditingController();
+  var _kind = CashBankKind.bank;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    if (name.length < 2 ||
+        name.length > 100 ||
+        name.contains(RegExp(r'[\r\n\t]'))) {
+      setState(() => _error = 'Nama 2–100 karakter tanpa baris baru.');
+      return;
+    }
+    Navigator.pop(context, (_kind, name));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Tambah rekening'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<CashBankKind>(
+          segments: [
+            for (final kind in CashBankKind.values)
+              ButtonSegment(value: kind, label: Text(kind.label)),
+          ],
+          selected: {_kind},
+          showSelectedIcon: false,
+          onSelectionChanged: (value) => setState(() => _kind = value.first),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('cash-name'),
+          controller: _name,
+          autofocus: true,
+          maxLength: 100,
+          decoration: InputDecoration(
+            labelText: 'Nama rekening',
+            hintText: _kind == CashBankKind.bank
+                ? 'mis. Bank BCA 1234'
+                : 'mis. Kas cabang Bandung',
+            errorText: _error,
+          ),
+          onSubmitted: (_) => _submit(),
+        ),
+        const Text(
+          'Rekening tidak dapat diubah atau dihapus setelah disimpan.',
+          style: TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      FilledButton(
+        key: const ValueKey('cash-save'),
+        onPressed: _submit,
+        child: const Text('Simpan'),
+      ),
+    ],
   );
 }
 

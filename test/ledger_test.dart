@@ -1,6 +1,8 @@
 import 'package:finova/app/theme/app_theme.dart';
 import 'package:finova/features/accounts/presentation/accounts_page.dart';
+import 'package:finova/features/chart_of_accounts/domain/cash_bank_account.dart';
 import 'package:finova/features/chart_of_accounts/domain/chart_account.dart';
+import 'package:finova/features/company/domain/company.dart';
 import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accounts.dart';
 import 'package:finova/features/ledger/application/ledger_controller.dart';
 import 'package:finova/features/ledger/domain/ledger_calculator.dart';
@@ -529,6 +531,72 @@ void main() {
       await tester.tap(find.text('Coba lagi'));
       await tester.pumpAndSettle();
       expect(find.text('Rp 3.250.000'), findsOneWidget);
+    });
+
+    test('kode rekening kustom memakai slot bebas berikutnya', () {
+      expect(
+        nextCashBankCode(defaultChartOfAccounts, CashBankKind.cash),
+        '1101',
+      );
+      final accounts = [
+        ...defaultChartOfAccounts,
+        for (var i = 1; i <= 9; i++)
+          newCashBankAccount(code: '120$i', name: 'Bank $i'),
+      ];
+      // 1210 (E-wallet default) dilewati.
+      expect(nextCashBankCode(accounts, CashBankKind.bank), '1211');
+      final account = newCashBankAccount(code: '1101', name: '  Kas cabang ');
+      expect(account.name, 'Kas cabang');
+      expect(account.validate(), isNull);
+      expect(isCashBankAccount(account), isTrue);
+    });
+
+    testWidgets('Kas & Bank: Manager menambah rekening bank', (tester) async {
+      await tester.pumpWidget(
+        host(
+          AccountsPage(
+            company: testCompany,
+            repository: repo,
+            chartRepository: chart,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cash-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('cash-name')),
+        'Bank BCA',
+      );
+      await tester.tap(find.byKey(const ValueKey('cash-save')));
+      await tester.pumpAndSettle();
+      expect(chart.created.single.code, '1201');
+      expect(chart.created.single.name, 'Bank BCA');
+      expect(
+        find.text('Rekening "Bank BCA" (1201) ditambahkan.'),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(find.text('Bank BCA'), 200);
+      expect(find.text('Bank BCA'), findsOneWidget);
+    });
+
+    testWidgets('Kas & Bank: Finance tidak melihat tombol tambah', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          AccountsPage(
+            company: CompanyContext(
+              company: testCompany.company,
+              role: CompanyRole.finance,
+            ),
+            repository: repo,
+            chartRepository: chart,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cash-add')), findsNothing);
     });
 
     testWidgets('Buku Besar: pilih akun lalu tampil entri dan saldo akhir', (
