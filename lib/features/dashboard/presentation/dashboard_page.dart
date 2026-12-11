@@ -1,3 +1,5 @@
+import '../../../core/notifications/due_reminders.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,6 +37,7 @@ class DashboardPage extends StatefulWidget {
     this.payablesRepository,
     this.transactionsRepository,
     this.userName,
+    this.reminders,
   });
   final CompanyContext company;
   final LedgerRepository ledgerRepository;
@@ -47,6 +50,9 @@ class DashboardPage extends StatefulWidget {
   final TransactionsRepository? transactionsRepository;
   final String? userName;
 
+  /// Opsional: penjadwal notifikasi jatuh tempo.
+  final ReminderNotifier? reminders;
+
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
@@ -58,6 +64,7 @@ class _DashboardPageState extends State<DashboardPage> {
     receivablesRepository: widget.receivablesRepository,
     payablesRepository: widget.payablesRepository,
     companyId: widget.company.company.id,
+    reminders: widget.reminders,
   );
 
   /// Jumlah transaksi menunggu persetujuan. Gagal dimuat cukup disembunyikan;

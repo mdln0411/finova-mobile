@@ -72,8 +72,11 @@ class FakeTransactionsRepository implements TransactionsRepository {
   @override
   String newTransactionId(String companyId) => 'tx-${++_seq}';
 
+  /// Simulasi tanpa sinyal: create tersimpan lokal dan ditandai isSyncing.
+  bool offline = false;
+
   @override
-  Future<void> create(
+  Future<bool> create(
     String companyId,
     String id,
     TransactionDraft draft, {
@@ -81,7 +84,8 @@ class FakeTransactionsRepository implements TransactionsRepository {
   }) async {
     calls.add('create:$id');
     if (writeFailure != null) throw writeFailure!;
-    if (items.any((tx) => tx.id == id)) return;
+    final existing = items.where((tx) => tx.id == id).firstOrNull;
+    if (existing != null) return !existing.isSyncing;
     items = [
       ...items,
       FinanceTransaction(
@@ -99,10 +103,12 @@ class FakeTransactionsRepository implements TransactionsRepository {
         payableId: draft.payableId,
         costCenterId: draft.costCenterId,
         hasReceipt: receipt != null,
+        isSyncing: offline,
       ),
     ];
     if (receipt != null) receipts[id] = receipt;
     _publish();
+    return !offline;
   }
 
   @override

@@ -18,7 +18,11 @@ abstract final class TransactionCodec {
     'hasReceipt': draft.hasReceipt,
   };
 
-  static FinanceTransaction fromDocument(String id, Map<String, dynamic> data) {
+  static FinanceTransaction fromDocument(
+    String id,
+    Map<String, dynamic> data, {
+    bool isSyncing = false,
+  }) {
     final type = TransactionType.values
         .where((value) => value.name == data['type'])
         .firstOrNull;
@@ -71,6 +75,7 @@ abstract final class TransactionCodec {
       payableId: payableId as String?,
       costCenterId: costCenterId as String?,
       hasReceipt: hasReceipt,
+      isSyncing: isSyncing,
       approvedBy: approvedBy as String?,
       approvedAt: (approvedAt as Timestamp?)?.toDate(),
       rejectReason: reason as String?,

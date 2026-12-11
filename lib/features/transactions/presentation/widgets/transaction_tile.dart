@@ -120,7 +120,16 @@ class TransactionTile extends StatelessWidget {
                       color: income ? AppColors.mint : AppColors.text,
                     ),
                   ),
-                  StatusBadge(status: tx.status),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tx.isSyncing) ...[
+                        const SyncingBadge(),
+                        const SizedBox(width: 6),
+                      ],
+                      StatusBadge(status: tx.status),
+                    ],
+                  ),
                 ],
               ),
               if (tx.hasReceipt && onViewReceipt != null) ...[
@@ -196,4 +205,32 @@ class StatusBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Transaksi yang tersimpan offline dan belum diterima server.
+class SyncingBadge extends StatelessWidget {
+  const SyncingBadge({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+    decoration: BoxDecoration(
+      color: AppColors.soft(AppColors.orange, .18),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.cloud_upload_rounded, size: 14, color: Color(0xFF9A3412)),
+        SizedBox(width: 4),
+        Text(
+          'Menunggu sinyal',
+          style: TextStyle(
+            color: Color(0xFF9A3412),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 }

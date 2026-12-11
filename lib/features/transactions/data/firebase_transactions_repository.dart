@@ -120,16 +120,26 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
       return _collection(companyId)
           .orderBy('date', descending: true)
           .snapshots(includeMetadataChanges: true)
-          // serverTimestamp masih null pada snapshot lokal; tunggu konfirmasi.
-          .where(
-            (snapshot) =>
-                !snapshot.metadata.isFromCache &&
-                !snapshot.metadata.hasPendingWrites,
-          )
+          // Snapshot cache tetap dipakai agar daftar bisa dibuka offline.
           .map((snapshot) {
-            final items = snapshot.docs
-                .map((d) => TransactionCodec.fromDocument(d.id, d.data()))
-                .toList();
+            final items = <FinanceTransaction>[];
+            for (final d in snapshot.docs) {
+              if (!d.metadata.hasPendingWrites) {
+                items.add(TransactionCodec.fromDocument(d.id, d.data()));
+                continue;
+              }
+              // Penulisan lokal yang belum diterima server: serverTimestamp
+              // masih null, jadi pakai perkiraan waktu perangkat.
+              final data = d.data();
+              final tx = TransactionCodec.fromDocument(d.id, {
+                ...data,
+                'createdAt':
+                    data['createdAt'] ?? Timestamp.fromDate(DateTime.now()),
+              }, isSyncing: true);
+              // Keputusan Manager yang belum dikonfirmasi tidak ditampilkan
+              // agar ledger hanya memakai data yang sudah lolos Rules.
+              if (tx.isPending) items.add(tx);
+            }
             sortTransactions(items);
             return List<FinanceTransaction>.unmodifiable(items);
           })
@@ -150,26 +160,34 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
   @override
   String newTransactionId(String companyId) => _collection(companyId).doc().id;
 
+  /// Batas tunggu konfirmasi server sebelum transaksi dianggap antre offline.
+  static const _offlineGrace = Duration(seconds: 6);
+
   @override
-  Future<void> create(
+  Future<bool> create(
     String companyId,
     String id,
     TransactionDraft draft, {
     ReceiptImage? receipt,
-  }) => _guard(() async {
-    final uid = _uid(companyId);
-    final ref = _doc(companyId, id);
-    final values = TransactionCodec.draftValues(
-      _withReceiptFlag(draft, receipt != null),
-    );
-    await _store.runTransaction((transaction) async {
-      final existing = await transaction.get(ref);
-      // Retry setelah commit sebelumnya berhasil: jangan tulis ulang.
-      if (existing.exists) {
-        if (existing.data()?['createdBy'] == uid) return;
+  }) async {
+    try {
+      final uid = _uid(companyId);
+      final ref = _doc(companyId, id);
+      final values = TransactionCodec.draftValues(
+        _withReceiptFlag(draft, receipt != null),
+      );
+      // Retry dengan ID yang sama (sudah terkirim atau masih antre di
+      // perangkat): jangan tulis ulang. Cache dipakai agar tetap jalan
+      // offline; runTransaction tidak dipakai karena wajib online.
+      final existing = await _cachedDoc(ref);
+      if (existing != null && existing.exists) {
+        if (existing.data()?['createdBy'] == uid) {
+          return !existing.metadata.hasPendingWrites;
+        }
         throw const TransactionFailure('ID transaksi sudah digunakan.');
       }
-      transaction.set(ref, {
+      final batch = _store.batch();
+      batch.set(ref, {
         ...values,
         'status': TransactionStatus.pending.name,
         'createdBy': uid,
@@ -179,13 +197,38 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
         'rejectReason': null,
       });
       if (receipt != null) {
-        transaction.set(
-          _receiptDoc(companyId, id),
-          _receiptValues(receipt, uid),
+        batch.set(_receiptDoc(companyId, id), _receiptValues(receipt, uid));
+      }
+      // Firestore menyimpan penulisan di perangkat lebih dulu, lalu
+      // mengirimnya saat online. commit() baru selesai setelah server
+      // menerima, jadi tunggu sebentar saja.
+      final commit = batch.commit();
+      final outcome = await Future.any<bool>([
+        commit.then((_) => true),
+        Future<bool>.delayed(_offlineGrace, () => false),
+      ]);
+      if (!outcome) {
+        unawaited(
+          commit.catchError((Object error) {
+            developer.log('antrean offline gagal: $error', name: 'finova.tx');
+          }),
         );
       }
-    });
-  });
+      return outcome;
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>?> _cachedDoc(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      return await ref.get(const GetOptions(source: Source.cache));
+    } on FirebaseException {
+      return null; // Belum pernah ada di cache.
+    }
+  }
 
   @override
   Future<void> update(

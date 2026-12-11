@@ -63,6 +63,7 @@ class FinanceTransaction {
     this.payableId,
     this.costCenterId,
     this.hasReceipt = false,
+    this.isSyncing = false,
   });
   final String id;
   final TransactionType type;
@@ -90,8 +91,16 @@ class FinanceTransaction {
   /// True bila foto bukti tersimpan di `transaction_receipts/{id}`.
   final bool hasReceipt;
 
+  /// True bila baru tersimpan di perangkat (offline) dan belum diterima
+  /// server. Tidak disimpan ke Firestore.
+  final bool isSyncing;
+
   bool get isPending => status == TransactionStatus.pending;
-  bool canModify(String? uid) => isPending && uid != null && createdBy == uid;
+
+  /// Edit/hapus ditunda sampai transaksi terkirim agar tidak menumpuk
+  /// penulisan offline yang belum divalidasi Rules.
+  bool canModify(String? uid) =>
+      isPending && !isSyncing && uid != null && createdBy == uid;
 
   TransactionDraft toDraft() => TransactionDraft(
     type: type,

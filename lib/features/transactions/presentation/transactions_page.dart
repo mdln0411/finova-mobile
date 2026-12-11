@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/bill_widgets.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
@@ -191,6 +193,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
             AuthMessage(message: controller.actionError!),
           if (controller.notice != null)
             AuthMessage(message: controller.notice!, isError: false),
+          if (controller.syncingCount > 0) ...[
+            InfoNote(
+              key: const Key('tx-syncing-note'),
+              icon: Icons.cloud_upload_rounded,
+              color: AppColors.orange,
+              message:
+                  '${controller.syncingCount} transaksi tersimpan di perangkat '
+                  'dan akan dikirim otomatis saat ada sinyal.',
+            ),
+            const SizedBox(height: 12),
+          ],
           if (controller.loading)
             const Padding(
               padding: EdgeInsets.all(24),

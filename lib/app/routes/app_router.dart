@@ -32,6 +32,7 @@ import '../../features/transactions/data/firebase_transactions_repository.dart';
 import '../../features/ledger/domain/ledger_repository.dart';
 import '../../features/ledger/data/firebase_ledger_repository.dart';
 import '../../features/ledger/presentation/ledger_page.dart';
+import '../../core/notifications/due_reminders.dart';
 import '../../features/cost_centers/domain/cost_center.dart';
 import '../../features/cost_centers/data/firebase_cost_centers_repository.dart';
 import '../../features/cost_centers/presentation/cost_centers_page.dart';
@@ -45,6 +46,7 @@ GoRouter createAppRouter({
   ReceivablesRepository? receivablesRepository,
   PayablesRepository? payablesRepository,
   CostCentersRepository? costCentersRepository,
+  ReminderNotifier? reminderNotifier,
   String initialLocation = '/',
 }) {
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
@@ -191,6 +193,7 @@ GoRouter createAppRouter({
                   receivablesRepository: arRepository,
                   payablesRepository: apRepository,
                   transactionsRepository: txRepository,
+                  reminders: reminderNotifier,
                 );
               },
             ),

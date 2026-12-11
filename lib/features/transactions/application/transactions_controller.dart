@@ -125,10 +125,29 @@ class TransactionsController extends ChangeNotifier {
     String id,
     TransactionDraft draft, {
     ReceiptImage? receipt,
-  }) => _run(
-    () => repository.create(companyId, id, draft, receipt: receipt),
-    'Transaksi diajukan dan menunggu persetujuan Manager.',
-  );
+  }) async {
+    var synced = true;
+    final ok = await _run(
+      () async => synced = await repository.create(
+        companyId,
+        id,
+        draft,
+        receipt: receipt,
+      ),
+      'Transaksi diajukan dan menunggu persetujuan Manager.',
+    );
+    if (ok && !synced && !_disposed) {
+      notice = offlineNotice;
+      _emit();
+    }
+    return ok;
+  }
+
+  static const offlineNotice =
+      'Tersimpan di perangkat. Transaksi dikirim otomatis saat ada sinyal.';
+
+  /// Transaksi yang masih antre di perangkat (belum diterima server).
+  int get syncingCount => transactions.where((tx) => tx.isSyncing).length;
 
   Future<bool> update(
     FinanceTransaction tx,

@@ -10,7 +10,11 @@ abstract interface class TransactionsRepository {
 
   /// Membuat transaksi `pending`. Idempoten untuk ID yang sama.
   /// [receipt] disimpan atomik bersama transaksi bila diisi.
-  Future<void> create(
+  ///
+  /// Mengembalikan `true` bila server sudah menerima, atau `false` bila
+  /// transaksi baru tersimpan di perangkat (offline) dan akan dikirim
+  /// otomatis saat koneksi kembali.
+  Future<bool> create(
     String companyId,
     String id,
     TransactionDraft draft, {
