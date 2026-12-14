@@ -433,6 +433,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Cost center (opsional)',
+                    helperText:
+                        'Untuk memisahkan biaya per divisi, proyek, atau '
+                        'cabang. Boleh dikosongkan.',
+                    helperMaxLines: 2,
                     prefixIcon: Icon(AppIcons.costCenter),
                   ),
                   items: [
