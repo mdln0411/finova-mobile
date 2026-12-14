@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,6 +8,10 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/motion.dart';
+import '../../ai_assist/application/transaction_ai_assist.dart';
+import '../../ai_assist/data/receipt_text_reader.dart';
+import '../../ai_assist/domain/category_classifier.dart';
+import '../../ai_assist/domain/receipt_parser.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../cost_centers/domain/cost_center.dart';
@@ -25,12 +31,16 @@ class TransactionFormPage extends StatefulWidget {
     required this.bookkeepingStartDate,
     this.costCenters = const [],
     this.existing,
+    this.textReader,
   });
   final TransactionsController controller;
   final List<ChartAccount> accounts;
   final DateTime bookkeepingStartDate;
   final List<CostCenter> costCenters;
   final FinanceTransaction? existing;
+
+  /// OCR struk; null = ML Kit di perangkat.
+  final ReceiptTextReader? textReader;
 
   @override
   State<TransactionFormPage> createState() => _TransactionFormPageState();
@@ -57,6 +67,27 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   bool _removeReceipt = false;
   bool _picking = false;
   String? _error;
+
+  /// Classifier kategori yang belajar dari transaksi disetujui perusahaan.
+  late final _classifier = trainCategoryClassifier(
+    widget.controller.transactions,
+  );
+  late final _reader = widget.textReader ?? MlKitReceiptTextReader();
+
+  /// Teks hasil OCR foto bukti terakhir; ikut dipakai untuk klasifikasi.
+  String _ocrText = '';
+  bool _reading = false;
+  String? _aiNotice;
+
+  /// Kategori yang terakhir diisi otomatis oleh AI (untuk penanda di form).
+  String? _aiCategory;
+
+  /// Tanggal sudah dipilih manual: OCR tidak boleh menimpanya.
+  bool _dateTouched = false;
+
+  /// Kategori hanya diisi otomatis bila AI cukup yakin; di bawah ini
+  /// pengguna cukup melihat chip saran.
+  static const _autoFillThreshold = 0.5;
 
   bool get _hasSavedReceipt =>
       (widget.existing?.hasReceipt ?? false) && !_removeReceipt;
@@ -97,7 +128,12 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       firstDate: first.isAfter(today) ? today : first,
       lastDate: today,
     );
-    if (picked != null) setState(() => _date = dateOnly(picked));
+    if (picked != null) {
+      setState(() {
+        _date = dateOnly(picked);
+        _dateTouched = true;
+      });
+    }
   }
 
   Future<void> _pickReceipt(ImageSource source) async {
@@ -120,6 +156,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           _removeReceipt = false;
         }
       });
+      if (receipt != null) unawaited(_readReceipt(file.path));
     } on PlatformException {
       if (mounted) {
         setState(
@@ -132,8 +169,80 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  List<CategorySuggestion> get _suggestions => _isReceivablePayment
+      ? const []
+      : _classifier.suggest('${_description.text}\n$_ocrText', _categories);
+
+  bool _dateAllowed(DateTime date) =>
+      !date.isAfter(dateOnly(DateTime.now())) &&
+      !date.isBefore(dateOnly(widget.bookkeepingStartDate));
+
+  /// OCR foto bukti lalu isi field yang masih kosong. Hasil AI hanya saran:
+  /// tidak pernah menimpa isian pengguna dan transaksi tetap perlu approval.
+  Future<void> _readReceipt(String path) async {
+    if (!_reader.isSupported) {
+      setState(
+        () => _aiNotice = 'Baca struk otomatis hanya tersedia di Android/iOS.',
+      );
+      return;
+    }
+    setState(() {
+      _reading = true;
+      _aiNotice = null;
+    });
+    try {
+      final text = await _reader.read(path);
+      if (!mounted) return;
+      final parsed = ReceiptParser.parse(text);
+      final filled = <String>[];
+      setState(() {
+        _ocrText = text;
+        final amount = parsed.amount;
+        if (amount != null &&
+            amount <= TransactionLimits.maxAmount &&
+            _amount.text.trim().isEmpty) {
+          _amount.text = '$amount';
+          filled.add('nominal');
+        }
+        final date = parsed.date;
+        if (date != null && !_dateTouched && _dateAllowed(date)) {
+          _date = date;
+          filled.add('tanggal');
+        }
+        final merchant = parsed.merchant;
+        if (merchant != null && _description.text.trim().isEmpty) {
+          _description.text = merchant;
+          filled.add('keterangan');
+        }
+        final hasCategory = _categories.any((a) => a.code == _category);
+        final top = _suggestions.firstOrNull;
+        if (!hasCategory &&
+            top != null &&
+            top.confidence >= _autoFillThreshold) {
+          _category = top.account.code;
+          _aiCategory = top.account.code;
+          filled.add('kategori');
+        }
+        _aiNotice = filled.isEmpty
+            ? 'Struk terbaca, tetapi tidak ada data yang bisa diisi otomatis.'
+            : 'AI mengisi ${filled.join(', ')} dari struk. '
+                  'Periksa kembali sebelum mengajukan.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _aiNotice = 'Struk tidak dapat dibaca. Isi form secara manual.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
+  }
+
   void _clearReceipt() => setState(() {
     _receipt = null;
+    _ocrText = '';
+    _aiNotice = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
   });
 
@@ -177,6 +286,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   @override
   Widget build(BuildContext context) {
     final amount = int.tryParse(_amount.text);
+    final suggestions = _suggestions;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -248,6 +358,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                     labelText: 'Keterangan',
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
+                  // Saran kategori diperbarui sambil mengetik.
+                  onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -270,7 +382,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  key: ValueKey('category-${_type.name}'),
+                  // Key ikut nilai agar pilihan dari chip/AI tampil di field.
+                  key: ValueKey('category-${_type.name}-$_category'),
                   initialValue: _categories.any((a) => a.code == _category)
                       ? _category
                       : null,
@@ -279,6 +392,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                     labelText: _isReceivablePayment
                         ? 'Kategori (Piutang)'
                         : 'Kategori (${_type.categoryType.label})',
+                    helperText: _category != null && _category == _aiCategory
+                        ? 'Dipilih AI dari struk. Ubah bila kurang tepat.'
+                        : null,
                   ),
                   items: [
                     for (final account in _categories)
@@ -291,6 +407,15 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                       ? null
                       : (value) => setState(() => _category = value),
                 ),
+                if (suggestions.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _CategorySuggestions(
+                    suggestions: suggestions,
+                    selected: _category,
+                    enabled: !busy,
+                    onSelect: (code) => setState(() => _category = code),
+                  ),
+                ],
                 if (_cashAccounts.isEmpty || _categories.isEmpty) ...[
                   const SizedBox(height: 12),
                   const Text(
@@ -329,7 +454,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 _ReceiptSection(
                   receipt: _receipt,
                   hasSavedReceipt: _receipt == null && _hasSavedReceipt,
-                  busy: busy || _picking,
+                  busy: busy || _picking || _reading,
+                  reading: _reading,
+                  aiNotice: _aiNotice,
                   onCamera: () => _pickReceipt(ImageSource.camera),
                   onGallery: () => _pickReceipt(ImageSource.gallery),
                   onClear: _clearReceipt,
@@ -340,7 +467,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: busy ? null : _submit,
+                  onPressed: busy || _reading ? null : _submit,
                   child: Text(
                     busy
                         ? 'Menyimpan…'
@@ -410,10 +537,14 @@ class _ReceiptSection extends StatelessWidget {
     required this.onGallery,
     required this.onClear,
     required this.onViewSaved,
+    this.reading = false,
+    this.aiNotice,
   });
   final ReceiptImage? receipt;
   final bool hasSavedReceipt;
   final bool busy;
+  final bool reading;
+  final String? aiNotice;
   final VoidCallback onCamera;
   final VoidCallback onGallery;
   final VoidCallback onClear;
@@ -450,7 +581,8 @@ class _ReceiptSection extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Nota, struk, atau kuitansi. Membantu Manager menyetujui lebih cepat.',
+            'Nota, struk, atau kuitansi. AI membaca struk dan mengisi form '
+            'otomatis; Manager juga lebih cepat menyetujui.',
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 12),
@@ -495,8 +627,112 @@ class _ReceiptSection extends StatelessWidget {
                 ),
             ],
           ),
+          if (reading) ...[
+            const SizedBox(height: 12),
+            const Row(
+              children: [
+                SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Text('AI sedang membaca struk…'),
+              ],
+            ),
+          ] else if (aiNotice != null) ...[
+            const SizedBox(height: 12),
+            _AiBanner(message: aiNotice!),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// Penanda hasil AI agar pengguna tahu field mana yang perlu diperiksa.
+class _AiBanner extends StatelessWidget {
+  const _AiBanner({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppColors.soft(AppColors.purple, .12),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.auto_awesome_rounded,
+          size: 18,
+          color: AppColors.purple,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(fontSize: 12, height: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Chip saran kategori dari AI beserta tingkat keyakinan dan alasannya.
+class _CategorySuggestions extends StatelessWidget {
+  const _CategorySuggestions({
+    required this.suggestions,
+    required this.selected,
+    required this.enabled,
+    required this.onSelect,
+  });
+  final List<CategorySuggestion> suggestions;
+  final String? selected;
+  final bool enabled;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = suggestions.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.purple),
+            SizedBox(width: 6),
+            Text(
+              'Saran kategori AI',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final s in suggestions)
+              ChoiceChip(
+                key: ValueKey('ai-suggestion-${s.account.code}'),
+                label: Text('${s.account.name} · ${s.percent}%'),
+                selected: s.account.code == selected,
+                onSelected: enabled ? (_) => onSelect(s.account.code) : null,
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          top.evidence.isEmpty
+              ? 'Berdasarkan ${top.source.label}.'
+              : 'Berdasarkan ${top.source.label}: '
+                    '${top.evidence.map((w) => '"$w"').join(', ')}.',
+          style: const TextStyle(color: AppColors.muted, fontSize: 11),
+        ),
+      ],
     );
   }
 }
