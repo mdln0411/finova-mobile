@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/widgets/finova_logo.dart';
 import '../../../../core/widgets/motion.dart';
-import '../../../../core/widgets/squircle_icon_badge.dart';
 
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
@@ -47,30 +47,7 @@ class AuthLayout extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        const SquircleIconBadge(
-                          icon: Icons.stacked_line_chart_rounded,
-                          bgColor: AppColors.primary,
-                          size: 42,
-                        ),
-                        const SizedBox(width: 12),
-                        const Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'finova',
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    const FinovaBrand(),
                     const SizedBox(height: 36),
                     Align(
                       alignment: Alignment.centerLeft,
