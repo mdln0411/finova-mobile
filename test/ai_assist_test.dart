@@ -147,8 +147,9 @@ Grand Total 100.000
     });
 
     test('belajar kebiasaan perusahaan dari riwayat', () {
-      // Usaha ini mencatat "lalamove" sebagai HPP (ongkir bahan baku),
-      // bukan transportasi: kamus tidak tahu, riwayat yang mengajari.
+      // Usaha ini mencatat "lalamove" sebagai HPP (ongkir bahan baku).
+      // Kamus menganggapnya pengiriman (5500), tetapi riwayat perusahaan
+      // berbobot lebih besar sehingga kebiasaan usaha yang menang.
       final model = CategoryClassifier.train(const [
         LabeledText('Lalamove kirim tepung', '5100'),
         LabeledText('Lalamove bahan kue', '5100'),
@@ -157,7 +158,7 @@ Grand Total 100.000
       ]);
       final top = model.suggest('Lalamove', expenses).first;
       expect(top.account.code, '5100');
-      expect(top.source, SuggestionSource.history);
+      expect(top.source, SuggestionSource.combined);
       expect(top.evidence, contains('lalamove'));
       expect(top.confidence, greaterThan(0.5));
     });
@@ -195,6 +196,94 @@ Grand Total 100.000
       ]);
       final top = model.suggest('INDOMARET\n$minimarket', expenses).first;
       expect(top.account.code, '5900');
+    });
+  });
+
+  group('Kasus struk nyata', () {
+    final expenses = categoriesFor(TransactionType.expense);
+    final model = CategoryClassifier.train(const []);
+
+    const indomaretPromo = '''
+INDOMARET
+PT INDOMARCO PRIMA TBK
+12/12/2026 19:05 KASIR: DEWI
+INDOMIE GORENG        3 x 3.100   9.300
+AQUA 600ML            2 x 3.500   7.000
+SUNLIGHT JRK 755ML    1 x 15.900 15.900
+TOTAL                            32.200
+TUNAI                            50.000
+KEMBALIAN                        17.800
+GRATIS ONGKIR 1 JAM SAMPAI
+BELANJA ONLINE DI KLIKINDOMARET.COM
+LAYANAN KONSUMEN SMS/WA 0811-1500-280
+''';
+
+    test('baris promosi dibuang sebelum klasifikasi', () {
+      final cleaned = ReceiptParser.withoutPromotions(indomaretPromo);
+      expect(cleaned, isNot(contains('ONGKIR')));
+      expect(cleaned, isNot(contains('KLIKINDOMARET')));
+      expect(cleaned, contains('INDOMIE GORENG'));
+      expect(ReceiptParser.parse(indomaretPromo).amount, 32200);
+    });
+
+    test('barang di struk menjadi keterangan, nama toko jadi pihak', () {
+      final r = ReceiptParser.parse(indomaretPromo);
+      expect(r.items, ['INDOMIE GORENG', 'AQUA 600ML', 'SUNLIGHT JRK 755ML']);
+      expect(
+        r.summary,
+        'Belanja indomie goreng, aqua 600ml, sunlight jrk 755ml',
+      );
+      expect(r.merchant, 'INDOMARET');
+      // Struk tanpa daftar barang: keterangan merujuk ke toko.
+      expect(ReceiptParser.parse(spbu).summary, startsWith('Belanja di SPBU'));
+    });
+
+    test('promo "gratis ongkir" tidak membuat struk jadi transportasi', () {
+      final text = ReceiptParser.parse(indomaretPromo).classifiableText;
+      final result = model.suggest(text, expenses);
+      expect(result.first.account.code, '5900');
+      expect(result.map((s) => s.account.code), isNot(contains('5500')));
+    });
+
+    test('satu kata kunci saja tidak menghasilkan keyakinan tinggi', () {
+      final top = model.suggest('ongkir', expenses).first;
+      expect(top.account.code, '5500');
+      expect(top.confidence, lessThan(0.5));
+    });
+
+    test('kelompok baru diarahkan ke akun khusus bila perusahaan punya', () {
+      ChartAccount expense(String code, String name) => ChartAccount(
+        code: code,
+        name: name,
+        type: AccountType.expense,
+        normalBalance: AccountType.expense.normalBalance,
+        isPosting: true,
+        parentCode: '5000',
+      );
+      final accounts = [
+        ...expenses,
+        expense('5710', 'Beban konsumsi'),
+        expense('5720', 'Beban pengiriman'),
+        expense('5730', 'Beban iklan'),
+      ];
+      String top(String text) =>
+          model.suggest(text, accounts).first.account.code;
+      expect(top('Nasi kotak rapat dan aqua galon'), '5710');
+      expect(top('Ongkir JNE kirim pesanan'), '5720');
+      expect(top('Meta ads boost postingan'), '5730');
+      // Tanpa akun khusus, jatuh ke akun bawaan.
+      String fallback(String text) =>
+          model.suggest(text, expenses).first.account.code;
+      expect(fallback('Nasi kotak rapat dan aqua galon'), '5900');
+      expect(fallback('Ongkir JNE kirim pesanan'), '5500');
+      expect(fallback('Token listrik PLN'), '5400');
+      expect(fallback('Bayar BPJS kesehatan karyawan'), isNot('5500'));
+    });
+
+    test('kelompok beban tidak bocor ke akun pendapatan', () {
+      final income = categoriesFor(TransactionType.income);
+      final result = model.suggest('Beli indomie dan aqua', income);
+      expect(result, isEmpty);
     });
   });
 

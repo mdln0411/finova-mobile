@@ -101,6 +101,9 @@ void main() {
       );
       expect(values['amount'], 150000);
       expect(values['description'], 'ATK');
+      // Pihak transaksi kosong disimpan null agar edit bisa mengosongkannya.
+      expect(values.containsKey('counterparty'), isTrue);
+      expect(values['counterparty'], isNull);
       expect(
         (values['date'] as Timestamp).toDate().toUtc(),
         DateTime.utc(2026, 3, 2),
@@ -284,6 +287,12 @@ void main() {
       await tester.tap(find.text('Akun Kas/Bank'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('1100 · Kas').last);
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.text('Kategori (Beban)'),
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kategori (Beban)'));
       await tester.pumpAndSettle();

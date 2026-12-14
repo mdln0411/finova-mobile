@@ -61,6 +61,28 @@ class TransactionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                        if (tx.counterparty != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 13,
+                                  color: AppColors.muted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    tx.counterparty!,
+                                    key: const ValueKey('tx-counterparty'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         const SizedBox(height: 4),
                         Text(
                           '${formatShortDate(tx.date)} · ${accountName(tx.categoryAccountId)}',

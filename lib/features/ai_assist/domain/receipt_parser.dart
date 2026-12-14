@@ -5,6 +5,7 @@ class ParsedReceipt {
     this.amount,
     this.date,
     this.merchant,
+    this.items = const [],
   });
 
   /// Teks mentah hasil OCR, dipakai juga sebagai masukan klasifikasi.
@@ -15,7 +16,23 @@ class ParsedReceipt {
   final DateTime? date;
   final String? merchant;
 
+  /// Nama barang/jasa yang dibeli, urut seperti di struk.
+  final List<String> items;
+
+  /// Keterangan singkat dari isi struk, mis. "Belanja indomie goreng,
+  /// aqua 600ml, dll". Null bila tidak ada barang maupun nama toko.
+  String? get summary {
+    if (items.isNotEmpty) {
+      final shown = items.take(3).map((i) => i.toLowerCase()).join(', ');
+      return items.length > 3 ? 'Belanja $shown, dll' : 'Belanja $shown';
+    }
+    return merchant == null ? null : 'Belanja di $merchant';
+  }
+
   bool get isEmpty => amount == null && date == null && merchant == null;
+
+  /// Teks struk tanpa baris promosi/footer, untuk klasifikasi kategori.
+  String get classifiableText => ReceiptParser.withoutPromotions(rawText);
 }
 
 /// Mengekstrak nominal total, tanggal, dan nama toko dari teks struk.
@@ -30,13 +47,38 @@ abstract final class ReceiptParser {
         .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
         .where((line) => line.isNotEmpty)
         .toList();
+    final merchant = findMerchant(lines);
     return ParsedReceipt(
       rawText: text,
       amount: findTotal(lines),
       date: findDate(lines),
-      merchant: findMerchant(lines),
+      merchant: merchant,
+      items: findItems(lines, merchant: merchant),
     );
   }
+
+  // -------------------------------------------------------------- promosi
+
+  /// Baris promosi, ajakan, kontak layanan, dan sapaan di struk. Isinya
+  /// bukan barang yang dibeli, mis. "GRATIS ONGKIR 1 JAM SAMPAI" di struk
+  /// minimarket, sehingga tidak boleh memengaruhi kategori transaksi.
+  static final _promotion = RegExp(
+    r'gratis|\bfree\b|\bpromo\b|diskon|discount|\bhemat|voucher|kupon|undian|'
+    r'dapatkan|nikmati|kunjungi|download|unduh|belanja\s*online|'
+    r'pesan\s*antar|delivery|layanan\s*(konsumen|pelanggan)|'
+    r'customer\s*(service|care)|call\s*cent(er|re)|kritik|saran|hubungi|'
+    r'whatsapp|\bwa\b|\bsms\b|www\.|https?:|@\w|'
+    r'\bfollow|\bikuti|\bscan\b|\bqr|syarat|ketentuan|s\s*&\s*k|'
+    r'\bberlaku|\bmember|\bpoin\b|\bpoint|sampai\s*jumpa|terima\s*kasih|'
+    r'thank|selamat\s*(datang|berbelanja)|\bklik|barang\s*yang\s*sudah',
+    caseSensitive: false,
+  );
+
+  /// Membuang baris promosi dari [text]; baris lain dipertahankan urut.
+  static String withoutPromotions(String text) => text
+      .split(RegExp(r'\r?\n'))
+      .where((line) => !_promotion.hasMatch(line))
+      .join('\n');
 
   // ---------------------------------------------------------------- nominal
 
@@ -229,6 +271,38 @@ abstract final class ReceiptParser {
     // Menolak tanggal tak valid seperti 31/02 yang digulirkan DateTime.
     if (date.month != month || date.day != day) return null;
     return date;
+  }
+
+  // ----------------------------------------------------------------- barang
+
+  /// Angka di akhir baris barang: jumlah ("2 x"), harga satuan, subtotal.
+  static final _trailingNumbers = RegExp(
+    r'(\s+(\d+\s*[x@]\s*)?(rp\.?\s*)?[\d.,]+)+\s*$',
+    caseSensitive: false,
+  );
+
+  /// Baris barang: ada nama dan harga, sebelum baris total. Baris berlabel
+  /// (memakai ":"), promosi, tanggal, dan kontak dilewati.
+  static List<String> findItems(List<String> lines, {String? merchant}) {
+    final items = <String>[];
+    for (final line in lines) {
+      final lower = line.toLowerCase();
+      // Baris nama toko bisa memuat angka (mis. nomor SPBU), bukan barang.
+      if (merchant != null && line.startsWith(merchant)) continue;
+      if (_totalLabels.any((label) => label.hasMatch(lower))) break;
+      if (line.contains(':') ||
+          _notTotal.hasMatch(lower) ||
+          _noMoney.hasMatch(lower) ||
+          _promotion.hasMatch(line) ||
+          _looksLikeDateOrTime(line) ||
+          _largestAmount(line, requireMoneyFormat: true) == null) {
+        continue;
+      }
+      final name = line.replaceAll(_trailingNumbers, '').trim();
+      if (RegExp(r'[a-zA-Z]').allMatches(name).length < 3) continue;
+      items.add(name.length > 40 ? name.substring(0, 40).trim() : name);
+    }
+    return items;
   }
 
   // ------------------------------------------------------------- nama toko

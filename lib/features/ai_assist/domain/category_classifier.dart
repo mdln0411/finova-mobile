@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import '../../chart_of_accounts/domain/chart_account.dart';
+import 'keyword_concepts.dart';
+
+export 'keyword_concepts.dart';
 
 /// Satu contoh latih: teks transaksi beserta kode akun kategori yang
 /// akhirnya dipilih manusia (diambil dari transaksi yang sudah disetujui).
@@ -189,6 +192,10 @@ class CategoryClassifier {
     );
   }
 
+  /// Skor kamus kata kunci. Keyakinan dihitung dari **kekuatan bukti**,
+  /// bukan hanya pembagian antarkategori: satu kata yang cocok (mis.
+  /// "ongkir") tidak boleh langsung menjadi 100%. Pseudo-hitungan
+  /// [_keywordPrior] mewakili kemungkinan "bukan kategori mana pun".
   _Scores? _keywordScores(
     String text,
     List<String> tokens,
@@ -197,32 +204,48 @@ class CategoryClassifier {
     final normalized = ' ${tokenize(text, keepStopwords: true).join(' ')} ';
     final tokenSet = tokens.toSet();
     final hits = <String, double>{};
-    final evidence = <String, List<String>>{};
+    final evidence = <String, Set<String>>{};
+
+    void match(String code, String word, double weight) {
+      final matched = word.contains(' ')
+          ? normalized.contains(' $word ')
+          : tokenSet.contains(word);
+      if (!matched) return;
+      // Kata yang sama hanya dihitung sekali per kategori.
+      if (!(evidence[code] ??= {}).add(word)) return;
+      // Frasa lebih spesifik daripada satu kata.
+      hits[code] =
+          (hits[code] ?? 0) + (word.contains(' ') ? 2 * weight : weight);
+    }
+
+    for (final concept in keywordConcepts) {
+      final target = concept.resolve(candidates);
+      if (target == null) continue;
+      for (final word in concept.keywords) {
+        match(target.code, word, 1);
+      }
+      for (final word in concept.strongKeywords) {
+        match(target.code, word, 2);
+      }
+    }
+    // Kata dari nama akun, mis. "Beban sewa" → "sewa", supaya akun buatan
+    // perusahaan sendiri juga bisa disarankan.
     for (final account in candidates) {
-      final words = <String>{
-        ...?categoryKeywords[account.code],
-        // Kata dari nama akun, mis. "Beban sewa" → "sewa", supaya akun
-        // buatan perusahaan sendiri juga bisa disarankan.
-        ...tokenize(account.name)
-            .where((w) => !_genericAccountWords.contains(w)),
-      };
-      for (final word in words) {
-        final matched = word.contains(' ')
-            ? normalized.contains(' $word ')
-            : tokenSet.contains(word);
-        if (!matched) continue;
-        // Frasa lebih spesifik daripada satu kata.
-        hits[account.code] =
-            (hits[account.code] ?? 0) + (word.contains(' ') ? 2 : 1);
-        (evidence[account.code] ??= []).add(word);
+      for (final word in tokenize(account.name)) {
+        if (!_genericAccountWords.contains(word)) match(account.code, word, 1);
       }
     }
     if (hits.isEmpty) return null;
     final total = hits.values.fold<double>(0, (a, b) => a + b);
-    return _Scores({
-      for (final e in hits.entries) e.key: e.value / total,
-    }, evidence);
+    return _Scores(
+      {for (final e in hits.entries) e.key: e.value / (total + _keywordPrior)},
+      {for (final e in evidence.entries) e.key: e.value.toList()},
+    );
   }
+
+  /// Bobot "belum ada bukti" pada skor kata kunci. Dengan nilai 2: satu kata
+  /// cocok ≈ 33% (hanya saran), dua kata ≈ 50%, empat kata ≈ 67%.
+  static const _keywordPrior = 2.0;
 
   /// Memecah teks menjadi kata kecil tanpa angka, tanda baca, dan kata umum.
   static List<String> tokenize(String text, {bool keepStopwords = false}) =>
@@ -311,124 +334,8 @@ class CategoryClassifier {
     'ref',
   };
 
-  /// Kamus kata kunci untuk COA bawaan (lihat `default_chart_of_accounts`).
-  /// Frasa ditulis dengan spasi dan dicocokkan sebagai frasa utuh.
-  static const categoryKeywords = <String, List<String>>{
-    // Pendapatan
-    '4100': [
-      'penjualan',
-      'jual',
-      'terjual',
-      'pesanan',
-      'order',
-      'omzet',
-      'omset',
-      'produk',
-      'barang dagang',
-    ],
-    '4200': [
-      'jasa',
-      'servis',
-      'service',
-      'konsultasi',
-      'fee',
-      'komisi',
-      'honor',
-      'pelatihan',
-      'desain',
-      'perbaikan',
-    ],
-    '4900': ['bunga', 'cashback', 'hadiah', 'refund', 'hibah', 'donasi'],
-    // Beban
-    '5100': [
-      'kulakan',
-      'grosir',
-      'bahan',
-      'bahan baku',
-      'stok',
-      'restock',
-      'persediaan',
-      'supplier',
-      'pemasok',
-      'pembelian barang',
-    ],
-    '5200': [
-      'gaji',
-      'upah',
-      'lembur',
-      'thr',
-      'insentif',
-      'bonus',
-      'karyawan',
-      'pegawai',
-      'honorarium',
-    ],
-    '5300': ['sewa', 'kontrakan', 'rental', 'kos', 'ruko', 'gedung'],
-    '5400': [
-      'listrik',
-      'pln',
-      'token listrik',
-      'pdam',
-      'tagihan air',
-      'internet',
-      'wifi',
-      'indihome',
-      'telkom',
-      'biznet',
-      'first media',
-      'pulsa',
-      'telepon',
-      'kuota',
-      'gas',
-      'lpg',
-      'elpiji',
-    ],
-    '5500': [
-      'bensin',
-      'bbm',
-      'pertamina',
-      'spbu',
-      'pertalite',
-      'pertamax',
-      'solar',
-      'shell',
-      'tol',
-      'etoll',
-      'parkir',
-      'grab',
-      'gojek',
-      'gocar',
-      'goride',
-      'ojek',
-      'ojol',
-      'maxim',
-      'taksi',
-      'taxi',
-      'bluebird',
-      'kereta',
-      'krl',
-      'kai',
-      'tiket',
-      'travel',
-      'ongkir',
-      'ongkos kirim',
-      'jne',
-      'jnt',
-      'sicepat',
-      'kurir',
-    ],
-    '5600': [
-      'admin',
-      'administrasi',
-      'biaya admin',
-      'biaya transfer',
-      'transfer fee',
-      'provisi',
-      'materai',
-      'meterai',
-    ],
-    '5900': ['atk', 'alat tulis', 'fotokopi', 'konsumsi', 'snack', 'makan'],
-  };
+  /// Pengetahuan bawaan: kelompok transaksi umum usaha kecil di Indonesia.
+  static const keywordConcepts = defaultKeywordConcepts;
 }
 
 class _Scores {

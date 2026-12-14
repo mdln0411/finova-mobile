@@ -25,6 +25,7 @@ enum TransactionStatus {
 abstract final class TransactionLimits {
   static const maxAmount = 999999999999999;
   static const maxDescription = 200;
+  static const maxCounterparty = 100;
   static const minRejectReason = 3;
   static const maxRejectReason = 500;
 }
@@ -62,6 +63,7 @@ class FinanceTransaction {
     this.receivableId,
     this.payableId,
     this.costCenterId,
+    this.counterparty,
     this.hasReceipt = false,
     this.isSyncing = false,
   });
@@ -88,6 +90,11 @@ class FinanceTransaction {
   /// Cost center (divisi/proyek/cabang) opsional untuk pengelompokan.
   final String? costCenterId;
 
+  /// Pihak lawan transaksi (toko, instansi, atau usaha), mis.
+  /// "Indomaret Pintu Tiga USU". Terpisah dari [description] yang
+  /// menjelaskan transaksinya.
+  final String? counterparty;
+
   /// True bila foto bukti tersimpan di `transaction_receipts/{id}`.
   final bool hasReceipt;
 
@@ -112,6 +119,7 @@ class FinanceTransaction {
     receivableId: receivableId,
     payableId: payableId,
     costCenterId: costCenterId,
+    counterparty: counterparty,
     hasReceipt: hasReceipt,
   );
 }
@@ -127,6 +135,7 @@ class TransactionDraft {
     this.receivableId,
     this.payableId,
     this.costCenterId,
+    this.counterparty,
     this.hasReceipt = false,
   });
   final TransactionType type;
@@ -138,7 +147,14 @@ class TransactionDraft {
   final String? receivableId;
   final String? payableId;
   final String? costCenterId;
+  final String? counterparty;
   final bool hasReceipt;
+
+  /// Pihak transaksi yang sudah dirapikan; null bila kosong.
+  String? get normalizedCounterparty {
+    final text = counterparty?.trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
 
   /// Validasi client untuk UX. Rules tetap menjadi pengaman utama.
   String? validate({
@@ -160,6 +176,11 @@ class TransactionDraft {
     if (text.isEmpty) return 'Keterangan wajib diisi.';
     if (text.length > TransactionLimits.maxDescription) {
       return 'Keterangan maksimal ${TransactionLimits.maxDescription} karakter.';
+    }
+    if ((normalizedCounterparty?.length ?? 0) >
+        TransactionLimits.maxCounterparty) {
+      return 'Pihak transaksi maksimal '
+          '${TransactionLimits.maxCounterparty} karakter.';
     }
     final cash = accounts.where((a) => a.code == cashAccountId).firstOrNull;
     if (cash == null || !isCashBankAccount(cash) || !cash.isActive) {

@@ -146,7 +146,51 @@ void main() {
         'createdAt': now,
       });
       expect(old.costCenterId, isNull);
+      expect(old.counterparty, isNull);
       expect(old.hasReceipt, isFalse);
+    });
+  });
+
+  group('Pihak transaksi', () {
+    TransactionDraft withParty(String? party) => TransactionDraft(
+      type: TransactionType.expense,
+      amount: 25000,
+      date: DateTime.utc(2026, 3, 2),
+      description: 'Belanja jajan rapat',
+      cashAccountId: '1100',
+      categoryAccountId: '5900',
+      counterparty: party,
+    );
+    String? check(TransactionDraft d) => d.validate(
+      accounts: defaultChartOfAccounts,
+      bookkeepingStartDate: DateTime.utc(2026, 1, 1),
+      now: DateTime.utc(2026, 3, 3),
+    );
+
+    test('opsional, dirapikan, dan dibatasi 100 karakter', () {
+      expect(check(withParty(null)), isNull);
+      expect(check(withParty('   ')), isNull);
+      expect(withParty('   ').normalizedCounterparty, isNull);
+      expect(
+        withParty('  Indomaret Pintu Tiga USU ').normalizedCounterparty,
+        'Indomaret Pintu Tiga USU',
+      );
+      expect(check(withParty('a' * 100)), isNull);
+      expect(check(withParty('a' * 101)), isNotNull);
+    });
+
+    test('tersimpan lewat codec dan terbaca kembali', () async {
+      final values = TransactionCodec.draftValues(
+        withParty(' PT Maju Bersama '),
+      );
+      expect(values['counterparty'], 'PT Maju Bersama');
+      expect(values['description'], 'Belanja jajan rapat');
+
+      final repo = FakeTransactionsRepository();
+      addTearDown(repo.dispose);
+      await repo.create('c1', 'tx-1', withParty('PT Maju Bersama'));
+      expect(repo.items.single.counterparty, 'PT Maju Bersama');
+      expect(repo.items.single.toDraft().counterparty, 'PT Maju Bersama');
     });
   });
 

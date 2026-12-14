@@ -55,6 +55,9 @@ class FakeTransactionsRepository implements TransactionsRepository {
     receivableId: draft == null ? tx.receivableId : draft.receivableId,
     payableId: draft == null ? tx.payableId : draft.payableId,
     costCenterId: draft == null ? tx.costCenterId : draft.costCenterId,
+    counterparty: draft == null
+        ? tx.counterparty
+        : draft.normalizedCounterparty,
     hasReceipt: hasReceipt ?? tx.hasReceipt,
   );
 
@@ -102,6 +105,7 @@ class FakeTransactionsRepository implements TransactionsRepository {
         receivableId: draft.receivableId,
         payableId: draft.payableId,
         costCenterId: draft.costCenterId,
+        counterparty: draft.normalizedCounterparty,
         hasReceipt: receipt != null,
         isSyncing: offline,
       ),

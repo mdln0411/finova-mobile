@@ -79,6 +79,7 @@ class FirebaseTransactionsRepository implements TransactionsRepository {
         receivableId: draft.receivableId,
         payableId: draft.payableId,
         costCenterId: draft.costCenterId,
+        counterparty: draft.counterparty,
         hasReceipt: has,
       );
 

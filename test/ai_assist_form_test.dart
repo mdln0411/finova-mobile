@@ -107,14 +107,19 @@ void main() {
     expect(reader.paths, ['struk.png']);
     expect(
       find.text(
-        'AI mengisi nominal, tanggal, keterangan, kategori dari struk. '
+        'AI mengisi nominal, tanggal, keterangan, pihak transaksi, kategori '
+        'dari struk. '
         'Periksa kembali sebelum mengajukan.',
       ),
       findsOneWidget,
     );
     expect(find.text('64900'), findsOneWidget);
+    // Keterangan = isi transaksi; pihak transaksi = nama toko.
+    expect(find.text('Belanja kertas hvs a4, pulpen'), findsOneWidget);
     expect(find.text('INDOMARET'), findsOneWidget);
     expect(find.text('Tanggal: 12 Nov 2026'), findsOneWidget);
+    // Perusahaan belum punya cost center: kolomnya disembunyikan.
+    expect(find.byKey(const ValueKey('cost-center')), findsNothing);
     // Kategori dari riwayat: "kertas", "hvs", "pulpen" → 5900.
     expect(find.text('5900 · Beban lainnya'), findsOneWidget);
     expect(
@@ -135,6 +140,8 @@ void main() {
     expect(created.date, DateTime.utc(2026, 11, 12));
     expect(created.hasReceipt, isTrue);
     expect(created.status, TransactionStatus.pending);
+    expect(created.description, 'Belanja kertas hvs a4, pulpen');
+    expect(created.counterparty, 'INDOMARET');
   });
 
   testWidgets('OCR tidak menimpa isian yang sudah diketik pengguna', (

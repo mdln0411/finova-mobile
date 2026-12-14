@@ -15,5 +15,12 @@ CategoryClassifier trainCategoryClassifier(
             tx.receivableId == null &&
             tx.payableId == null,
       )
-      .map((tx) => LabeledText(tx.description, tx.categoryAccountId)),
+      // Pihak transaksi ikut dipelajari: "Indomaret" yang selalu dicatat
+      // sebagai konsumsi akan disarankan ke konsumsi lagi.
+      .map(
+        (tx) => LabeledText(
+          '${tx.description}\n${tx.counterparty ?? ''}',
+          tx.categoryAccountId,
+        ),
+      ),
 );

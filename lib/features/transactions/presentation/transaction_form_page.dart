@@ -55,6 +55,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   late final _description = TextEditingController(
     text: widget.existing?.description ?? '',
   );
+  late final _counterparty = TextEditingController(
+    text: widget.existing?.counterparty ?? '',
+  );
   late DateTime _date = widget.existing?.date ?? dateOnly(DateTime.now());
   late String? _cash = widget.existing?.cashAccountId;
   late String? _category = widget.existing?.categoryAccountId;
@@ -116,6 +119,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   void dispose() {
     _amount.dispose();
     _description.dispose();
+    _counterparty.dispose();
     super.dispose();
   }
 
@@ -171,7 +175,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   List<CategorySuggestion> get _suggestions => _isReceivablePayment
       ? const []
-      : _classifier.suggest('${_description.text}\n$_ocrText', _categories);
+      : _classifier.suggest(
+          '${_description.text}\n${_counterparty.text}\n$_ocrText',
+          _categories,
+        );
 
   bool _dateAllowed(DateTime date) =>
       !date.isAfter(dateOnly(DateTime.now())) &&
@@ -196,7 +203,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       final parsed = ReceiptParser.parse(text);
       final filled = <String>[];
       setState(() {
-        _ocrText = text;
+        _ocrText = parsed.classifiableText;
         final amount = parsed.amount;
         if (amount != null &&
             amount <= TransactionLimits.maxAmount &&
@@ -209,10 +216,17 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           _date = date;
           filled.add('tanggal');
         }
-        final merchant = parsed.merchant;
-        if (merchant != null && _description.text.trim().isEmpty) {
-          _description.text = merchant;
+        final summary = parsed.summary;
+        if (summary != null && _description.text.trim().isEmpty) {
+          _description.text = summary.length > TransactionLimits.maxDescription
+              ? summary.substring(0, TransactionLimits.maxDescription)
+              : summary;
           filled.add('keterangan');
+        }
+        final merchant = parsed.merchant;
+        if (merchant != null && _counterparty.text.trim().isEmpty) {
+          _counterparty.text = merchant;
+          filled.add('pihak transaksi');
         }
         final hasCategory = _categories.any((a) => a.code == _category);
         final top = _suggestions.firstOrNull;
@@ -252,6 +266,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       amount: int.tryParse(_amount.text) ?? 0,
       date: _date,
       description: _description.text,
+      counterparty: _counterparty.text,
       cashAccountId: _cash ?? '',
       categoryAccountId: _category ?? '',
       receivableId: widget.existing?.receivableId,
@@ -356,9 +371,30 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   maxLength: TransactionLimits.maxDescription,
                   decoration: const InputDecoration(
                     labelText: 'Keterangan',
+                    helperText:
+                        'Transaksi apa yang dilakukan, mis. belanja jajan '
+                        'untuk rapat.',
+                    helperMaxLines: 2,
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
                   // Saran kategori diperbarui sambil mengetik.
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('counterparty'),
+                  controller: _counterparty,
+                  enabled: !busy,
+                  maxLength: TransactionLimits.maxCounterparty,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Pihak transaksi (opsional)',
+                    helperText:
+                        'Nama toko, instansi, atau usaha, mis. PT Maju '
+                        'Bersama atau Indomaret Pintu Tiga USU.',
+                    helperMaxLines: 2,
+                    prefixIcon: Icon(Icons.storefront_rounded),
+                  ),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 8),
@@ -424,37 +460,41 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String?>(
-                  key: const ValueKey('cost-center'),
-                  initialValue:
-                      _costCenterOptions.any((c) => c.id == _costCenter)
-                      ? _costCenter
-                      : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Cost center (opsional)',
-                    helperText:
-                        'Untuk memisahkan biaya per divisi, proyek, atau '
-                        'cabang. Boleh dikosongkan.',
-                    helperMaxLines: 2,
-                    prefixIcon: Icon(AppIcons.costCenter),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Tanpa cost center'),
+                // Hanya tampil bila perusahaan punya cost center aktif;
+                // tanpa itu pilihannya cuma "Tanpa cost center".
+                if (_costCenterOptions.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    key: const ValueKey('cost-center'),
+                    initialValue:
+                        _costCenterOptions.any((c) => c.id == _costCenter)
+                        ? _costCenter
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Cost center (opsional)',
+                      helperText:
+                          'Untuk memisahkan biaya per divisi, proyek, atau '
+                          'cabang. Boleh dikosongkan.',
+                      helperMaxLines: 2,
+                      prefixIcon: Icon(AppIcons.costCenter),
                     ),
-                    for (final center in _costCenterOptions)
-                      DropdownMenuItem<String?>(
-                        value: center.id,
-                        child: Text(center.name),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Tanpa cost center'),
                       ),
-                  ],
-                  onChanged: busy
-                      ? null
-                      : (value) => setState(() => _costCenter = value),
-                ),
-                const SizedBox(height: 16),
+                      for (final center in _costCenterOptions)
+                        DropdownMenuItem<String?>(
+                          value: center.id,
+                          child: Text(center.name),
+                        ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (value) => setState(() => _costCenter = value),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _ReceiptSection(
                   receipt: _receipt,
                   hasSavedReceipt: _receipt == null && _hasSavedReceipt,

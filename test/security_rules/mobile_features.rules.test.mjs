@@ -97,6 +97,20 @@ test('TX: cost center harus ada dan aktif; transaksi tanpa field baru tetap sah'
   await assertSucceeds(updateDoc(txRef(store, 'a'), { costCenterId: null }));
 });
 
+test('TX: pihak transaksi opsional, string 1-100 karakter, bisa diubah pembuat', async () => {
+  const store = db('finance');
+  await assertSucceeds(setDoc(txRef(store, 'p1'),
+    tx('finance', { counterparty: 'Indomaret Pintu Tiga USU' })));
+  await assertSucceeds(setDoc(txRef(store, 'p2'), tx('finance', { counterparty: null })));
+  await assertSucceeds(setDoc(txRef(store, 'p3'), tx('finance', { counterparty: 'a'.repeat(100) })));
+  await assertFails(setDoc(txRef(store, 'p4'), tx('finance', { counterparty: '' })));
+  await assertFails(setDoc(txRef(store, 'p5'), tx('finance', { counterparty: 'a'.repeat(101) })));
+  await assertFails(setDoc(txRef(store, 'p6'), tx('finance', { counterparty: 123 })));
+  // Pembuat dapat mengganti atau mengosongkan selama pending.
+  await assertSucceeds(updateDoc(txRef(store, 'p1'), { counterparty: 'PT Maju Bersama' }));
+  await assertSucceeds(updateDoc(txRef(store, 'p1'), { counterparty: null }));
+});
+
 test('Bukti: ditulis atomik bersama transaksi oleh pembuatnya', async () => {
   const store = db('finance');
   const batch = writeBatch(store);

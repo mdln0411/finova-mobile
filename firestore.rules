@@ -247,7 +247,8 @@ service cloud.firestore {
           && ((resource.data.createdBy == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'type', 'amount', 'date', 'description', 'cashAccountId',
-                'categoryAccountId', 'costCenterId', 'hasReceipt'])
+                'categoryAccountId', 'costCenterId', 'counterparty',
+                'hasReceipt'])
               && validTransactionBody(companyId))
             || (manager(companyId) && validDecision()));
         allow delete: if activeCompany(companyId)
@@ -333,8 +334,12 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'amount', 'date', 'description',
           'cashAccountId', 'categoryAccountId', 'status', 'createdBy',
           'createdAt', 'approvedBy', 'approvedAt', 'rejectReason',
-          'receivableId', 'payableId', 'costCenterId', 'hasReceipt'])
+          'receivableId', 'payableId', 'costCenterId', 'counterparty',
+          'hasReceipt'])
         && d.type in ['income', 'expense']
+        && (d.get('counterparty', null) == null
+          || (d.counterparty is string && d.counterparty.size() >= 1
+            && d.counterparty.size() <= 100))
         && d.get('hasReceipt', false) is bool
         && (d.get('costCenterId', null) == null
           || (d.costCenterId is string && d.costCenterId.size() >= 1

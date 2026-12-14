@@ -15,6 +15,7 @@ abstract final class TransactionCodec {
     if (draft.payableId != null) 'payableId': draft.payableId,
     // Selalu ditulis agar edit dapat mengosongkan cost center / bukti.
     'costCenterId': draft.costCenterId,
+    'counterparty': draft.normalizedCounterparty,
     'hasReceipt': draft.hasReceipt,
   };
 
@@ -38,6 +39,7 @@ abstract final class TransactionCodec {
     final receivableId = data['receivableId'];
     final payableId = data['payableId'];
     final costCenterId = data['costCenterId'];
+    final counterparty = data['counterparty'];
     final hasReceipt = data['hasReceipt'] ?? false;
     if (type == null ||
         status == null ||
@@ -51,6 +53,7 @@ abstract final class TransactionCodec {
         (receivableId != null && receivableId is! String) ||
         (payableId != null && payableId is! String) ||
         (costCenterId != null && costCenterId is! String) ||
+        (counterparty != null && counterparty is! String) ||
         hasReceipt is! bool ||
         createdAt is! Timestamp ||
         (approvedAt != null && approvedAt is! Timestamp) ||
@@ -74,6 +77,7 @@ abstract final class TransactionCodec {
       receivableId: receivableId as String?,
       payableId: payableId as String?,
       costCenterId: costCenterId as String?,
+      counterparty: counterparty as String?,
       hasReceipt: hasReceipt,
       isSyncing: isSyncing,
       approvedBy: approvedBy as String?,
