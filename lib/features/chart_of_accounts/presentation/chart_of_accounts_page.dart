@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/filter_pills.dart';
 import '../../../core/widgets/finova_card.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
@@ -9,6 +10,7 @@ import '../../company/domain/company.dart';
 import '../application/chart_of_accounts_controller.dart';
 import '../domain/chart_account.dart';
 import '../domain/chart_of_accounts_repository.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 class ChartOfAccountsPage extends StatefulWidget {
   const ChartOfAccountsPage({
@@ -46,7 +48,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             title: 'Kategori Akun',
             subtitle:
                 '${widget.company.company.name} · ${widget.company.role.label}',
-            icon: Icons.account_tree_outlined,
+            icon: Icons.account_tree_rounded,
             color: AppColors.orange,
           ),
           const SizedBox(height: 16),
@@ -56,9 +58,10 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconBubble(
-                    icon: Icons.lightbulb_outline_rounded,
-                    color: AppColors.yellow,
+                  SquircleIconBadge(
+                    icon: Icons.lightbulb_rounded,
+                    bgColor: AppColors.yellow,
+                    size: 44,
                   ),
                   SizedBox(width: 14),
                   Expanded(
@@ -87,21 +90,13 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             ),
           ),
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('Semua'),
-                selected: controller.filter == null,
-                onSelected: (_) => controller.setFilter(null),
-              ),
+          FilterPills<AccountType?>(
+            selected: controller.filter,
+            onSelected: controller.setFilter,
+            options: [
+              const FilterOption(null, 'Semua'),
               for (final type in AccountType.values)
-                ChoiceChip(
-                  label: Text(type.label),
-                  selected: controller.filter == type,
-                  onSelected: (_) => controller.setFilter(type),
-                ),
+                FilterOption(type, type.label),
             ],
           ),
           const SizedBox(height: 20),

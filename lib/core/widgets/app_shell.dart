@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../constants/app_icons.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.location, required this.child});
@@ -69,22 +70,22 @@ class AppShell extends StatelessWidget {
                   ),
                   destinations: const [
                     NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
+                      icon: Icon(Icons.home_rounded),
                       selectedIcon: Icon(Icons.home_rounded),
                       label: 'Beranda',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.swap_horiz_rounded),
-                      selectedIcon: Icon(Icons.swap_horizontal_circle_rounded),
+                      icon: Icon(AppIcons.transactions),
+                      selectedIcon: Icon(AppIcons.transactions),
                       label: 'Transaksi',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.fact_check_outlined),
+                      icon: Icon(Icons.fact_check_rounded),
                       selectedIcon: Icon(Icons.fact_check_rounded),
                       label: 'Persetujuan',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.grid_view_outlined),
+                      icon: Icon(Icons.grid_view_rounded),
                       selectedIcon: Icon(Icons.grid_view_rounded),
                       label: 'Menu',
                     ),

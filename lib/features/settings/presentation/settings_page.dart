@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../core/widgets/finova_card.dart';
+import '../../../core/widgets/list_section.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/application/auth_controller.dart';
@@ -10,7 +10,6 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../company/application/company_controller.dart';
 import '../../company/domain/company.dart';
 import '../../company/presentation/company_form_page.dart';
-import '../../company/presentation/svg_logo_picker.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -23,98 +22,157 @@ class SettingsPage extends StatelessWidget {
   final CompanyContext company;
   final CompanyController? companyController;
 
-  Future<void> _changeLogo(BuildContext context) async {
-    final controller = companyController;
-    if (controller == null) return;
-    final result = await pickSvgLogo();
-    if (result.error != null) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(result.error!)));
-      }
-      return;
-    }
-    if (result.svg != null) await controller.updateLogo(result.svg);
-  }
+  static const appVersion = '1.0.0';
+
+  void _showInfo(BuildContext context, String title, List<String> points) =>
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, point) in points.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    '${i + 1}. $point',
+                    style: const TextStyle(height: 1.45),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([auth, ?companyController]),
-    builder: (context, _) => SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    builder: (context, _) {
+      final current = companyController?.context ?? company;
+      final isManager = current.role == CompanyRole.manager;
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
           const PageHeader(
             title: 'Pengaturan',
-            subtitle: 'Akun yang terhubung dengan Finova.',
+            subtitle: 'Akun, perusahaan, dan bantuan Finova.',
             icon: Icons.tune_rounded,
             color: AppColors.purple,
           ),
           const SizedBox(height: 20),
           FadeSlideIn(
             delay: const Duration(milliseconds: 80),
-            child: FinovaCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Avatar(name: auth.profile?.displayName),
-                  const SizedBox(height: 16),
-                  Text(
-                    auth.profile?.displayName ?? 'Pengguna Finova',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    auth.profile?.email ?? auth.user?.email ?? '',
-                    style: const TextStyle(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  CompanyLogo(svg: company.company.logoSvg),
-                  const SizedBox(height: 12),
-                  Text(
-                    '${company.company.name} · ${company.role.label}\n'
-                    'Mata uang IDR. Data keuangan belum tersedia.',
-                    style: TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                      height: 1.6,
-                    ),
-                  ),
-                ],
-              ),
+            child: _AccountCard(
+              name: auth.profile?.displayName,
+              email: auth.profile?.email ?? auth.user?.email ?? '',
+              role: current.role.label,
             ),
           ),
-          if (company.role == CompanyRole.manager) ...[
-            if (companyController?.message != null) ...[
-              const SizedBox(height: 16),
-              AuthMessage(message: companyController!.message!),
-            ],
-            if (companyController != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: companyController!.busy
-                    ? null
-                    : () => _changeLogo(context),
-                icon: const Icon(Icons.upload_file_rounded),
-                label: const Text('Ganti logo (SVG)'),
-              ),
-              if (company.company.logoSvg != null)
-                TextButton(
-                  onPressed: companyController!.busy
-                      ? null
-                      : () => companyController!.updateLogo(null),
-                  child: const Text('Hapus logo'),
+          const SizedBox(height: 24),
+          const SectionLabel('Perusahaan'),
+          ListGroup(
+            children: [
+              NavRow(
+                key: const ValueKey('settings-company-profile'),
+                icon: Icons.apartment_rounded,
+                title: 'Profil perusahaan',
+                subtitle: current.company.name,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CompanyLogo.of(current.company, size: 32),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.muted,
+                    ),
+                  ],
                 ),
+                onTap: () => context.push('/company/profile'),
+              ),
+              if (isManager)
+                NavRow(
+                  key: const ValueKey('settings-invite'),
+                  icon: Icons.group_add_rounded,
+                  color: AppColors.mint,
+                  title: 'Undang tim Finance',
+                  subtitle: 'Kirim undangan dan kelola anggota.',
+                  onTap: () => context.push('/company/invitations'),
+                ),
+              NavRow(
+                icon: Icons.account_balance_wallet_rounded,
+                color: AppColors.sky,
+                title: 'Rekening Kas & Bank',
+                subtitle: 'Saldo tiap rekening dan e-wallet.',
+                onTap: () => context.push('/accounts'),
+              ),
+              NavRow(
+                icon: Icons.account_tree_rounded,
+                color: AppColors.orange,
+                title: 'Kategori akun',
+                subtitle: 'Bagan akun untuk pengelompokan transaksi.',
+                onTap: () => context.push('/categories'),
+              ),
+              NavRow(
+                icon: Icons.hub_rounded,
+                color: AppColors.purple,
+                title: 'Cost center',
+                subtitle: 'Divisi, proyek, atau cabang.',
+                onTap: () => context.push('/cost-centers'),
+              ),
             ],
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () => context.push('/company/invitations'),
-              icon: const Icon(Icons.group_add_outlined),
-              label: const Text('Undang tim Finance'),
-            ),
-          ],
+          ),
+          const SizedBox(height: 20),
+          const SectionLabel('Bantuan'),
+          ListGroup(
+            children: [
+              NavRow(
+                icon: Icons.notifications_active_rounded,
+                color: AppColors.orange,
+                title: 'Pengingat jatuh tempo',
+                subtitle: 'Cara kerja notifikasi piutang dan utang.',
+                onTap: () => _showInfo(context, 'Pengingat jatuh tempo', [
+                  'Finova memberi notifikasi untuk piutang dan utang yang '
+                      'jatuh tempo dalam 7 hari atau sudah terlambat.',
+                  'Pengingat juga muncul di Beranda.',
+                  'Pastikan izin notifikasi Finova aktif di pengaturan HP.',
+                ]),
+              ),
+              NavRow(
+                icon: Icons.menu_book_rounded,
+                color: AppColors.mint,
+                title: 'Panduan singkat',
+                subtitle: 'Alur mencatat sampai laporan.',
+                onTap: () => _showInfo(context, 'Panduan singkat', [
+                  'Catat pemasukan/pengeluaran di Transaksi. Foto struk agar '
+                      'AI mengisi form otomatis.',
+                  'Transaksi berstatus Menunggu sampai disetujui Manager.',
+                  'Hanya transaksi disetujui yang masuk saldo, buku besar, '
+                      'dan laporan.',
+                  'Catat tagihan pelanggan di Piutang dan kewajiban ke '
+                      'pemasok di Utang.',
+                ]),
+              ),
+              NavRow(
+                icon: Icons.info_rounded,
+                color: AppColors.primary,
+                title: 'Tentang Finova',
+                subtitle: 'Versi $appVersion',
+                onTap: () => _showInfo(context, 'Tentang Finova', [
+                  'Finova membantu usaha kecil mencatat keuangan dengan '
+                      'persetujuan Manager.',
+                  'Versi aplikasi $appVersion.',
+                ]),
+              ),
+            ],
+          ),
           const SizedBox(height: 24),
           if (auth.actionMessage != null)
             AuthMessage(message: auth.actionMessage!),
@@ -128,42 +186,95 @@ class SettingsPage extends StatelessWidget {
                   )
                 : const Icon(Icons.logout_rounded),
             label: const Text('Keluar dari akun'),
-            style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(16)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.all(16),
+              foregroundColor: AppColors.pink,
+              side: const BorderSide(color: AppColors.pink, width: 1.4),
+            ),
           ),
         ],
-      ),
-    ),
+      );
+    },
   );
 }
 
-/// Avatar bulat bergradasi berisi inisial nama pengguna.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name});
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.name,
+    required this.email,
+    required this.role,
+  });
   final String? name;
+  final String email;
+  final String role;
 
   @override
   Widget build(BuildContext context) {
     final trimmed = name?.trim() ?? '';
-    final initial = trimmed.isEmpty ? null : trimmed.characters.first.toUpperCase();
+    final initial = trimmed.isEmpty
+        ? null
+        : trimmed.characters.first.toUpperCase();
     return Container(
-      width: 56,
-      height: 56,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: AppColors.heroGradient,
-        shape: BoxShape.circle,
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(listCardRadius),
+        border: Border.all(color: AppColors.border),
         boxShadow: softShadow(),
       ),
-      alignment: Alignment.center,
-      child: initial == null
-          ? const Icon(Icons.person_outline_rounded, color: Colors.white)
-          : Text(
-              initial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              gradient: AppColors.heroGradient,
+              shape: BoxShape.circle,
             ),
+            alignment: Alignment.center,
+            child: initial == null
+                ? const Icon(Icons.person_rounded, color: Colors.white)
+                : Text(
+                    initial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  trimmed.isEmpty ? 'Pengguna Finova' : trimmed,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  email,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Peran: $role',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

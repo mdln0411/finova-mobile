@@ -77,6 +77,23 @@ class FakeCompanyRepository implements CompanyRepository {
     savedLogo = logoSvg;
   }
 
+  String? savedLogoImage;
+  @override
+  Future<void> updateLogoImage(String companyId, String? base64Image) async {
+    if (failure != null) throw failure!;
+    savedLogoImage = base64Image;
+  }
+
+  CompanyProfileUpdate? savedProfile;
+  @override
+  Future<void> updateProfile(
+    String companyId,
+    CompanyProfileUpdate update,
+  ) async {
+    if (failure != null) throw failure!;
+    savedProfile = update;
+  }
+
   @override
   Future<void> cancelInvitation(String invitationId) async {
     pending = [];

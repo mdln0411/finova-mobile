@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/status_toast.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../../transactions/application/transactions_controller.dart';
 import '../../transactions/domain/finance_transaction.dart';
 import '../../transactions/domain/transactions_repository.dart';
+import '../../transactions/presentation/widgets/receipt_viewer.dart';
 import '../../transactions/presentation/widgets/transaction_tile.dart';
 
 /// Daftar transaksi `pending`. Tombol keputusan hanya untuk Manager;
@@ -21,11 +27,13 @@ class ApprovalsPage extends StatefulWidget {
     required this.userId,
     required this.repository,
     required this.chartRepository,
+    this.costCentersRepository,
   });
   final CompanyContext company;
   final String? userId;
   final TransactionsRepository repository;
   final ChartOfAccountsRepository chartRepository;
+  final CostCentersRepository? costCentersRepository;
   @override
   State<ApprovalsPage> createState() => _ApprovalsPageState();
 }
@@ -43,8 +51,31 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     canInitialize: false,
   );
 
+  List<CostCenter> _costCenters = const [];
+  StreamSubscription<List<CostCenter>>? _ccSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = widget.costCentersRepository;
+    // Cost center opsional: gagal dimuat cukup membuat pilihan kosong.
+    _ccSubscription = repo?.watchCostCenters(widget.company.company.id).listen((
+      items,
+    ) {
+      if (mounted) setState(() => _costCenters = items);
+    }, onError: (Object _) {});
+  }
+
+  String? _costCenterName(String? id) => id == null
+      ? null
+      : _costCenters.where((c) => c.id == id).firstOrNull?.name;
+
+  void _viewReceipt(FinanceTransaction tx) =>
+      showReceiptDialog(context, () => _controller.loadReceipt(tx));
+
   @override
   void dispose() {
+    unawaited(_ccSubscription?.cancel());
     _controller.dispose();
     _accounts.dispose();
     super.dispose();
@@ -60,7 +91,32 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       context: context,
       builder: (_) => const _RejectDialog(),
     );
-    if (reason != null) await _controller.reject(tx, reason);
+    if (reason == null) return;
+    final ok = await _controller.reject(tx, reason);
+    if (ok && mounted) {
+      showStatusToast(
+        context,
+        success: false,
+        title: 'Transaksi ditolak',
+        message: '${_summary(tx)} dikembalikan ke pembuatnya.',
+      );
+    }
+  }
+
+  Future<void> _approve(FinanceTransaction tx) async {
+    final ok = await _controller.approve(tx);
+    if (ok && mounted) {
+      showStatusToast(
+        context,
+        title: 'Transaksi disetujui',
+        message: '${_summary(tx)} sudah masuk saldo dan laporan.',
+      );
+    }
+  }
+
+  String _summary(FinanceTransaction tx) {
+    final sign = tx.type == TransactionType.income ? '+' : '-';
+    return '"${tx.description}" ($sign${formatRupiah(tx.amount)})';
   }
 
   @override
@@ -77,14 +133,12 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             subtitle: controller.isManager
                 ? 'Transaksi yang disetujui atau ditolak tidak dapat diubah lagi.'
                 : 'Hanya Manager yang dapat menyetujui atau menolak transaksi.',
-            icon: Icons.fact_check_outlined,
+            icon: Icons.fact_check_rounded,
             color: AppColors.purple,
           ),
           const SizedBox(height: 20),
           if (controller.actionError != null)
             AuthMessage(message: controller.actionError!),
-          if (controller.notice != null)
-            AuthMessage(message: controller.notice!, isError: false),
           if (controller.loading)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -118,6 +172,8 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                 child: TransactionTile(
                   transaction: tx,
                   accountName: _accountName,
+                  costCenterName: _costCenterName(tx.costCenterId),
+                  onViewReceipt: () => _viewReceipt(tx),
                   footer: controller.isManager
                       ? Wrap(
                           spacing: 8,
@@ -126,7 +182,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                             FilledButton.icon(
                               onPressed: controller.busy
                                   ? null
-                                  : () => controller.approve(tx),
+                                  : () => _approve(tx),
                               icon: const Icon(Icons.check_rounded, size: 18),
                               label: const Text('Setujui'),
                             ),

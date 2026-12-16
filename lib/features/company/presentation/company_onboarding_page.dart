@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
-import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../application/company_controller.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 class CompanyOnboardingPage extends StatelessWidget {
   const CompanyOnboardingPage({super.key, required this.controller});
@@ -60,7 +60,7 @@ class CompanyOnboardingPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 _Choice(
                   color: AppColors.mint,
-                  icon: Icons.group_add_outlined,
+                  icon: Icons.group_add_rounded,
                   title: 'Gabung perusahaan',
                   description:
                       'Lihat undangan Manager untuk bergabung sebagai Finance.',
@@ -107,7 +107,7 @@ class _Choice extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        IconBubble(icon: icon, color: color, size: 48),
+        SquircleIconBadge(icon: icon, bgColor: color, size: 48),
         const SizedBox(height: 16),
         Text(
           title,

@@ -10,12 +10,15 @@ import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../company/domain/company.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../../ledger/domain/ledger_repository.dart';
 import '../../payables/domain/payables_repository.dart';
 import '../../receivables/domain/receivables_repository.dart';
 import '../application/reports_controller.dart';
 import '../data/report_pdf.dart';
 import '../domain/financial_report.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
+import '../../../core/constants/app_icons.dart';
 
 /// Laporan keuangan sederhana: laba rugi, neraca, arus kas, dan export PDF.
 class ReportsPage extends StatefulWidget {
@@ -26,12 +29,14 @@ class ReportsPage extends StatefulWidget {
     required this.chartRepository,
     required this.receivablesRepository,
     required this.payablesRepository,
+    this.costCentersRepository,
   });
   final CompanyContext company;
   final LedgerRepository ledgerRepository;
   final ChartOfAccountsRepository chartRepository;
   final ReceivablesRepository receivablesRepository;
   final PayablesRepository payablesRepository;
+  final CostCentersRepository? costCentersRepository;
 
   @override
   State<ReportsPage> createState() => _ReportsPageState();
@@ -44,6 +49,7 @@ class _ReportsPageState extends State<ReportsPage> {
     receivablesRepository: widget.receivablesRepository,
     payablesRepository: widget.payablesRepository,
     companyId: widget.company.company.id,
+    costCentersRepository: widget.costCentersRepository,
   );
   bool _exporting = false;
 
@@ -111,7 +117,9 @@ class _ReportsPageState extends State<ReportsPage> {
         children: [
           const PageHeader(
             title: 'Laporan',
-            subtitle: 'Laba rugi, neraca, dan arus kas dari data yang sudah disetujui.',
+            subtitle:
+                'Laba rugi, neraca, arus kas, dan cost center dari data '
+                'yang sudah disetujui.',
             icon: Icons.insights_rounded,
             color: AppColors.sky,
           ),
@@ -139,7 +147,7 @@ class _ReportsPageState extends State<ReportsPage> {
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    : const Icon(Icons.picture_as_pdf_rounded, size: 18),
                 label: const Text('Export PDF'),
               ),
             ],
@@ -173,6 +181,11 @@ class _ReportsPageState extends State<ReportsPage> {
             FadeSlideIn(
               delay: staggerDelay(3),
               child: _CashFlowCard(flow: report.cashFlow),
+            ),
+            const SizedBox(height: 16),
+            FadeSlideIn(
+              delay: staggerDelay(4),
+              child: _CostCenterCard(statement: report.costCenters),
             ),
           ],
         ],
@@ -253,12 +266,12 @@ class _HighlightCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _HighlightPill(
-                      icon: Icons.account_balance_wallet_outlined,
+                      icon: Icons.account_balance_wallet_rounded,
                       label:
                           'Kas akhir ${formatRupiah(report.cashFlow.closingCash)}',
                     ),
                     _HighlightPill(
-                      icon: Icons.account_balance_outlined,
+                      icon: Icons.account_balance_rounded,
                       label:
                           'Aset ${formatRupiah(report.balanceSheet.totalAssets)}',
                     ),
@@ -307,6 +320,7 @@ class _HighlightPill extends StatelessWidget {
 
 class _Section extends StatelessWidget {
   const _Section({
+    super.key,
     required this.title,
     required this.icon,
     required this.color,
@@ -326,7 +340,7 @@ class _Section extends StatelessWidget {
         children: [
           Row(
             children: [
-              IconBubble(icon: icon, color: color, size: 40),
+              SquircleIconBadge(icon: icon, bgColor: color, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -443,7 +457,7 @@ class _IncomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Laba Rugi',
-    icon: Icons.trending_up_rounded,
+    icon: AppIcons.profitLoss,
     color: AppColors.mint,
     children: [
       const _Group('Pendapatan'),
@@ -508,7 +522,7 @@ class _CashFlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Section(
     title: 'Arus Kas',
-    icon: Icons.swap_vert_rounded,
+    icon: AppIcons.cashFlow,
     color: AppColors.sky,
     children: [
       _Row('Saldo kas awal', flow.openingCash),
@@ -521,6 +535,48 @@ class _CashFlowCard extends StatelessWidget {
       const Divider(height: 20),
       _Row('Arus kas bersih', flow.netCashFlow, emphasize: true),
       _Row('Saldo kas akhir', flow.closingCash, emphasize: true),
+    ],
+  );
+}
+
+class _CostCenterCard extends StatelessWidget {
+  const _CostCenterCard({required this.statement});
+  final CostCenterStatement statement;
+
+  @override
+  Widget build(BuildContext context) => _Section(
+    key: const ValueKey('report-cost-centers'),
+    title: 'Per Cost Center',
+    icon: AppIcons.costCenter,
+    color: AppColors.pink,
+    children: [
+      if (statement.lines.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 3),
+          child: Text(
+            'Belum ada pendapatan atau beban pada periode ini.',
+            style: TextStyle(color: AppColors.muted),
+          ),
+        )
+      else
+        for (final line in statement.lines) ...[
+          _Group('${line.name} · ${line.transactionCount} transaksi'),
+          _Row('Pendapatan', line.revenue),
+          _Row('Beban', line.expense),
+          _Row(line.net >= 0 ? 'Laba' : 'Rugi', line.net, emphasize: true),
+        ],
+      if (statement.lines.length > 1) ...[
+        const Divider(height: 20),
+        _Row('Total laba/rugi', statement.totalNet, emphasize: true),
+      ],
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text(
+          'Hanya transaksi pemasukan/pengeluaran. Piutang dan utang belum '
+          'memiliki cost center.',
+          style: TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
+      ),
     ],
   );
 }

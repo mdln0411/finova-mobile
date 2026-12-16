@@ -24,6 +24,7 @@ import '../../features/company/domain/company.dart';
 import '../../features/company/presentation/company_onboarding_page.dart';
 import '../../features/company/presentation/company_form_page.dart';
 import '../../features/company/presentation/company_invitations_page.dart';
+import '../../features/company/presentation/company_profile_page.dart';
 import '../../features/chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../features/chart_of_accounts/data/firebase_chart_of_accounts_repository.dart';
 import '../../features/chart_of_accounts/presentation/chart_of_accounts_page.dart';
@@ -32,6 +33,10 @@ import '../../features/transactions/data/firebase_transactions_repository.dart';
 import '../../features/ledger/domain/ledger_repository.dart';
 import '../../features/ledger/data/firebase_ledger_repository.dart';
 import '../../features/ledger/presentation/ledger_page.dart';
+import '../../core/notifications/due_reminders.dart';
+import '../../features/cost_centers/domain/cost_center.dart';
+import '../../features/cost_centers/data/firebase_cost_centers_repository.dart';
+import '../../features/cost_centers/presentation/cost_centers_page.dart';
 
 GoRouter createAppRouter({
   required AuthController auth,
@@ -41,6 +46,8 @@ GoRouter createAppRouter({
   LedgerRepository? ledgerRepository,
   ReceivablesRepository? receivablesRepository,
   PayablesRepository? payablesRepository,
+  CostCentersRepository? costCentersRepository,
+  ReminderNotifier? reminderNotifier,
   String initialLocation = '/',
 }) {
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
@@ -49,6 +56,7 @@ GoRouter createAppRouter({
   final glRepository = ledgerRepository ?? FirebaseLedgerRepository();
   final arRepository = receivablesRepository ?? FirebaseReceivablesRepository();
   final apRepository = payablesRepository ?? FirebasePayablesRepository();
+  final ccRepository = costCentersRepository ?? FirebaseCostCentersRepository();
   Widget companyScoped(Widget Function(CompanyContext current) builder) =>
       ListenableBuilder(
         listenable: company,
@@ -185,6 +193,8 @@ GoRouter createAppRouter({
                   chartRepository: coaRepository,
                   receivablesRepository: arRepository,
                   payablesRepository: apRepository,
+                  transactionsRepository: txRepository,
+                  reminders: reminderNotifier,
                 );
               },
             ),
@@ -198,6 +208,17 @@ GoRouter createAppRouter({
                 userId: auth.user?.uid,
                 repository: txRepository,
                 chartRepository: coaRepository,
+                costCentersRepository: ccRepository,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/cost-centers',
+            builder: (context, state) => companyScoped(
+              (current) => CostCentersPage(
+                key: ValueKey('cc:${current.company.id}:${current.role.name}'),
+                company: current,
+                repository: ccRepository,
               ),
             ),
           ),
@@ -210,10 +231,32 @@ GoRouter createAppRouter({
                 userId: auth.user?.uid,
                 repository: txRepository,
                 chartRepository: coaRepository,
+                costCentersRepository: ccRepository,
               ),
             ),
           ),
-          GoRoute(path: '/menu', builder: (context, state) => const MenuPage()),
+          GoRoute(
+            path: '/menu',
+            builder: (context, state) => ListenableBuilder(
+              listenable: company,
+              builder: (context, _) => MenuPage(company: company.context),
+            ),
+          ),
+          GoRoute(
+            path: '/company/profile',
+            builder: (context, state) => ListenableBuilder(
+              listenable: company,
+              builder: (context, _) {
+                final current = company.context;
+                if (current == null) return const SizedBox.shrink();
+                return CompanyProfilePage(
+                  key: ValueKey('profile:${current.company.id}'),
+                  company: current,
+                  controller: company,
+                );
+              },
+            ),
+          ),
           GoRoute(
             path: '/receivables',
             builder: (context, state) => companyScoped(
@@ -257,7 +300,9 @@ GoRouter createAppRouter({
             path: '/accounts',
             builder: (context, state) => companyScoped(
               (current) => AccountsPage(
-                key: ValueKey('cash:${current.company.id}'),
+                key: ValueKey(
+                  'cash:${current.company.id}:${current.role.name}',
+                ),
                 company: current,
                 repository: glRepository,
                 chartRepository: coaRepository,
@@ -289,6 +334,7 @@ GoRouter createAppRouter({
                 chartRepository: coaRepository,
                 receivablesRepository: arRepository,
                 payablesRepository: apRepository,
+                costCentersRepository: ccRepository,
               ),
             ),
           ),

@@ -18,6 +18,7 @@ final defaultChartOfAccounts = List<ChartAccount>.unmodifiable([
   ..._postingAccounts(AccountType.asset, {
     '1100': 'Kas',
     '1200': 'Bank',
+    '1210': 'E-wallet',
     '1300': 'Piutang usaha',
     '1400': 'Persediaan',
   }),

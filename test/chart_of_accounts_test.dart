@@ -10,6 +10,7 @@ import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accoun
 import 'package:finova/features/chart_of_accounts/presentation/chart_of_accounts_page.dart';
 import 'package:finova/features/company/domain/company.dart';
 import 'package:flutter/material.dart';
+import 'package:finova/core/widgets/filter_pills.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth_repository.dart';
@@ -21,10 +22,10 @@ void main() {
     'Default chart lengkap lima tipe, kode unik dan saldo normal konsisten',
     () {
       ChartAccount.validateChart(defaultChartOfAccounts);
-      expect(defaultChartOfAccounts.length, 23);
+      expect(defaultChartOfAccounts.length, 24);
       expect(
         defaultChartOfAccounts.map((account) => account.code).toSet().length,
-        23,
+        24,
       );
       expect(
         defaultChartOfAccounts.where((account) => !account.isPosting).length,
@@ -158,7 +159,7 @@ void main() {
       repo.writeDelay!.complete();
       expect(await first, isTrue);
       await flushAuth();
-      expect(controller.accounts.length, 23);
+      expect(controller.accounts.length, 24);
       controller.setFilter(AccountType.revenue);
       expect(controller.visibleAccounts.length, 4);
       expect(
@@ -168,7 +169,7 @@ void main() {
         isTrue,
       );
       expect(await controller.initializeDefaults(), isTrue);
-      expect(controller.accounts.length, 23);
+      expect(controller.accounts.length, 24);
       expect(controller.notice, contains('sudah tersedia'));
       expect(repo.requestedCompany, 'company-1');
     },
@@ -228,11 +229,19 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(repo.initializeCalls, 1);
-      final filter = find.widgetWithText(ChoiceChip, 'Pendapatan');
+      final filter = find.descendant(
+        of: find.byType(FilterPills<AccountType?>),
+        matching: find.text('Pendapatan'),
+      );
       await tester.ensureVisible(filter);
       await tester.tap(filter);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Penjualan barang'), 200);
+      // Halaman kini punya dua Scrollable (daftar + filter geser).
+      await tester.scrollUntilVisible(
+        find.text('Penjualan barang'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Penjualan barang'), findsOneWidget);
       expect(find.text('Beban gaji'), findsNothing);
     },

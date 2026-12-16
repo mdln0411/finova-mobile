@@ -82,6 +82,22 @@ service cloud.firestore {
         && !svg.lower().matches('(?s).*[[:space:]/]on[a-z]+[[:space:]]*=.*'));
     }
 
+    // Foto logo base64 (JPG/PNG/WebP), maksimal ±220 KB.
+    function validLogoImage(image) {
+      return image == null || (image is string
+        && image.size() >= 1 && image.size() <= 300000);
+    }
+
+    // Nama dan kontak perusahaan; dipakai saat dibuat maupun diedit Manager.
+    function validCompanyContact(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 100
+        && d.name.matches('.*[^[:space:]].*[^[:space:]].*')
+        && d.address is string && d.address.size() <= 500
+        && d.phoneNumber is string && (d.phoneNumber == '' || d.phoneNumber.matches('^[+]?[0-9]{7,15}$'))
+        && d.email is string && d.email.size() <= 320
+        && (d.email == '' || d.email.matches('^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'));
+    }
+
     function validCompany() {
       let d = request.resource.data;
       return d.keys().hasAll(['name', 'businessType', 'bookkeepingStartDate',
@@ -125,12 +141,16 @@ service cloud.firestore {
     match /companies/{companyId} {
       allow get: if activeMember(companyId) && resource.data.status == 'active';
       allow list, delete: if false;
-      // Hanya Manager aktif yang dapat mengganti/menghapus logo; field lain tetap.
+      // Hanya Manager aktif yang dapat mengubah logo, foto, nama, dan kontak.
+      // Jenis usaha, awal pembukuan, mata uang, dan pembuat tetap.
       allow update: if manager(companyId)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['logoSvg', 'updatedAt'])
+          .hasOnly(['logoSvg', 'logoImage', 'name', 'address', 'phoneNumber',
+            'email', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
-        && validLogoSvg(request.resource.data.get('logoSvg', null));
+        && validLogoSvg(request.resource.data.get('logoSvg', null))
+        && validLogoImage(request.resource.data.get('logoImage', null))
+        && validCompanyContact(request.resource.data);
       // ID creator deterministik; seluruh bootstrap harus dalam commit yang sama.
       allow create: if profileReady() && companyId == request.auth.uid
         && !exists(/databases/$(database)/documents/company_access/$(request.auth.uid))
@@ -247,13 +267,73 @@ service cloud.firestore {
           && ((resource.data.createdBy == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'type', 'amount', 'date', 'description', 'cashAccountId',
-                'categoryAccountId'])
+                'categoryAccountId', 'costCenterId', 'counterparty',
+                'hasReceipt'])
               && validTransactionBody(companyId))
             || (manager(companyId) && validDecision()));
         allow delete: if activeCompany(companyId)
           && resource.data.status == 'pending'
           && resource.data.createdBy == request.auth.uid;
       }
+
+      // Foto bukti transaksi (base64, maks ~650 KB). Ditulis bersama
+      // transaksinya oleh pembuat selama `pending`; dibaca anggota aktif.
+      // Listing ditolak agar daftar tidak mengunduh semua foto.
+      match /transaction_receipts/{txId} {
+        allow get: if activeCompany(companyId);
+        allow list: if false;
+        // set() pada dokumen yang sudah ada (ganti foto) dievaluasi sebagai
+        // update, jadi syaratnya sama dengan create.
+        allow create, update: if activeCompany(companyId)
+          && validReceipt(companyId, txId);
+        allow delete: if activeCompany(companyId)
+          && resource.data.createdBy == request.auth.uid
+          && (!existsAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId))
+            || (getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data.get('hasReceipt', false) == false));
+      }
+
+      // Cost center: pengelompokan transaksi (divisi/proyek/cabang).
+      // Dikelola Manager; dinonaktifkan, tidak dihapus, agar transaksi lama
+      // tetap merujuk ke dokumen yang ada.
+      match /cost_centers/{costCenterId} {
+        allow get, list: if activeCompany(companyId);
+        allow create: if manager(companyId)
+          && request.resource.data.keys().hasAll(['name', 'isActive',
+            'createdBy', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'isActive',
+            'createdBy', 'createdAt', 'updatedAt'])
+          && validCostCenterName(request.resource.data.name)
+          && request.resource.data.isActive == true
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if manager(companyId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isActive', 'updatedAt'])
+          && request.resource.data.isActive is bool
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    function validReceipt(companyId, txId) {
+      let d = request.resource.data;
+      let tx = getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data;
+      return d.keys().hasAll(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.keys().hasOnly(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.image is string && d.image.size() >= 1 && d.image.size() <= 900000
+        && d.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && d.createdBy == request.auth.uid
+        && d.createdAt == request.time
+        && tx.createdBy == request.auth.uid
+        && tx.status == 'pending'
+        && tx.hasReceipt == true;
+    }
+
+    function validCostCenterName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 60
+        && name.matches('^[^[:space:]]([^\\r\\n\\t]*[^[:space:]])$');
     }
 
     function activeCompany(companyId) {
@@ -274,8 +354,17 @@ service cloud.firestore {
       return d.keys().hasOnly(['type', 'amount', 'date', 'description',
           'cashAccountId', 'categoryAccountId', 'status', 'createdBy',
           'createdAt', 'approvedBy', 'approvedAt', 'rejectReason',
-          'receivableId', 'payableId'])
+          'receivableId', 'payableId', 'costCenterId', 'counterparty',
+          'hasReceipt'])
         && d.type in ['income', 'expense']
+        && (d.get('counterparty', null) == null
+          || (d.counterparty is string && d.counterparty.size() >= 1
+            && d.counterparty.size() <= 100))
+        && d.get('hasReceipt', false) is bool
+        && (d.get('costCenterId', null) == null
+          || (d.costCenterId is string && d.costCenterId.size() >= 1
+            && d.costCenterId.size() <= 64
+            && get(/databases/$(database)/documents/companies/$(companyId)/cost_centers/$(d.costCenterId)).data.isActive == true))
         && d.amount is int && d.amount > 0 && d.amount <= 999999999999999
         && d.date is timestamp
         && d.date >= get(/databases/$(database)/documents/companies/$(companyId)).data.bookkeepingStartDate

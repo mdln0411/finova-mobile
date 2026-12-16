@@ -55,7 +55,7 @@ class FeaturePlaceholder extends StatelessWidget {
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: () => context.go('/'),
-                icon: const Icon(Icons.home_outlined),
+                icon: const Icon(Icons.home_rounded),
                 label: const Text('Ke Beranda'),
               ),
               const SizedBox(height: 24),

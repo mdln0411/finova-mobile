@@ -15,6 +15,7 @@ import '../../receivables/domain/receivables_repository.dart';
 import '../application/ledger_controller.dart';
 import '../domain/ledger_calculator.dart';
 import '../domain/ledger_repository.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 /// Buku besar per akun, dihitung dari transaksi yang sudah disetujui.
 class LedgerPage extends StatefulWidget {
@@ -97,7 +98,7 @@ class _LedgerPageState extends State<LedgerPage> {
             subtitle:
                 'Mutasi per akun dari transaksi, piutang, dan utang yang sudah '
                 'disetujui Manager.',
-            icon: Icons.menu_book_outlined,
+            icon: Icons.menu_book_rounded,
             color: AppColors.sky,
           ),
           const SizedBox(height: 20),
@@ -208,9 +209,10 @@ class _LedgerSummary extends StatelessWidget {
       children: [
         Row(
           children: [
-            const IconBubble(
+            const SquircleIconBadge(
               icon: Icons.menu_book_rounded,
-              color: AppColors.sky,
+              bgColor: AppColors.sky,
+              size: 44,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -298,10 +300,9 @@ class _LedgerEntryTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconBubble(
+          SquircleIconBadge(
             icon: isDebit ? Icons.add_rounded : Icons.remove_rounded,
-            color: isDebit ? AppColors.mint : AppColors.orange,
-            filled: false,
+            bgColor: isDebit ? AppColors.mint : AppColors.orange,
             size: 40,
           ),
           const SizedBox(width: 12),

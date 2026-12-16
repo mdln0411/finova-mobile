@@ -6,6 +6,12 @@ abstract interface class CompanyRepository {
 
   /// Hanya Manager; `null` menghapus logo.
   Future<void> updateLogo(String companyId, String? logoSvg);
+
+  /// Hanya Manager; `null` menghapus foto logo.
+  Future<void> updateLogoImage(String companyId, String? base64Image);
+
+  /// Hanya Manager: nama dan kontak perusahaan.
+  Future<void> updateProfile(String companyId, CompanyProfileUpdate update);
   Future<List<CompanyInvitation>> invitations({String? companyId});
   Future<void> inviteFinance(String companyId, String email);
   Future<void> cancelInvitation(String invitationId);

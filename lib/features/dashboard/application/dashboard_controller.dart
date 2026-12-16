@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/notifications/due_reminders.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../ledger/domain/ledger_repository.dart';
@@ -23,6 +24,7 @@ class DashboardController extends ChangeNotifier {
     required this.receivablesRepository,
     this.payablesRepository,
     required this.companyId,
+    this.reminders,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     retry();
@@ -33,6 +35,9 @@ class DashboardController extends ChangeNotifier {
   final ReceivablesRepository receivablesRepository;
   final PayablesRepository? payablesRepository;
   final String companyId;
+
+  /// Opsional: menjadwalkan notifikasi jatuh tempo setiap data tagihan berubah.
+  final ReminderNotifier? reminders;
   final DateTime Function() _clock;
 
   static const timeout = Duration(seconds: 25);
@@ -141,6 +146,19 @@ class DashboardController extends ChangeNotifier {
       payables: payables,
       today: _clock(),
     );
+    final notifier = reminders;
+    if (notifier != null) {
+      unawaited(
+        notifier.sync(
+          DueReminderPlanner.plan(
+            receivables: receivables,
+            payables: payables,
+            transactions: transactions,
+            now: _clock(),
+          ),
+        ),
+      );
+    }
     _emit();
   }
 

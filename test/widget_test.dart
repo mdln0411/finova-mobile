@@ -64,6 +64,14 @@ void main() {
       );
       await tester.tap(target);
       await tester.pumpAndSettle();
+      if (destination == AppDestination.settings) {
+        // Tombol keluar ada di bagian bawah halaman Pengaturan.
+        await tester.scrollUntilVisible(
+          find.text('Keluar dari akun'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       expect(
         find.text(
           destination == AppDestination.dashboard
@@ -79,13 +87,15 @@ void main() {
               : destination == AppDestination.ledger
               ? 'Kategori akun belum tersedia. Minta Manager menyiapkannya.'
               : destination == AppDestination.accounts
-              ? 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun.'
+              ? 'Akun Kas/Bank belum tersedia. Minta Manager menyiapkan kategori akun atau menambah rekening.'
               : destination == AppDestination.receivables
               ? 'Piutang'
               : destination == AppDestination.payables
               ? 'Utang'
               : destination == AppDestination.reports
               ? 'Export PDF'
+              : destination == AppDestination.costCenters
+              ? 'Belum ada cost center.'
               : 'Ruang untuk langkah berikutnya',
         ),
         findsOneWidget,

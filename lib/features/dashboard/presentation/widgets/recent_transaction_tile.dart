@@ -4,6 +4,8 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/rupiah.dart';
 import '../../../transactions/domain/finance_transaction.dart';
 import '../../domain/dashboard_snapshot.dart';
+import '../../../../core/widgets/squircle_icon_badge.dart';
+import '../../../../core/constants/app_icons.dart';
 
 class RecentTransactionTile extends StatelessWidget {
   const RecentTransactionTile({super.key, required this.transaction});
@@ -22,22 +24,10 @@ class RecentTransactionTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: transaction.isIncome
-                  ? const Color(0xFFEFF6FF)
-                  : const Color(0xFFFDF2F8),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              transaction.isIncome
-                  ? Icons.south_west_rounded
-                  : Icons.north_east_rounded,
-              color: transaction.isIncome ? AppColors.primary : AppColors.pink,
-              size: 20,
-            ),
+          SquircleIconBadge(
+            icon: transaction.isIncome ? AppIcons.income : AppIcons.expense,
+            bgColor: transaction.isIncome ? AppColors.mint : AppColors.pink,
+            size: 42,
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -37,5 +37,19 @@ class FakeChartOfAccountsRepository implements ChartOfAccountsRepository {
     return added.length;
   }
 
+  final created = <ChartAccount>[];
+
+  @override
+  Future<void> createAccount(String companyId, ChartAccount account) async {
+    if (writeDelay != null) await writeDelay!.future;
+    if (writeFailure != null) throw writeFailure!;
+    if (accounts.any((a) => a.code == account.code)) {
+      throw const ChartOfAccountsFailure('Kode akun sudah dipakai.');
+    }
+    created.add(account);
+    accounts = [...accounts, account]..sort((a, b) => a.code.compareTo(b.code));
+    events.add(accounts);
+  }
+
   Future<void> dispose() => events.close();
 }

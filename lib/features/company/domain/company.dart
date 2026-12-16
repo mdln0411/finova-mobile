@@ -18,6 +18,10 @@ class Company {
     required this.bookkeepingStartDate,
     required this.createdBy,
     this.logoSvg,
+    this.logoImage,
+    this.address = '',
+    this.phoneNumber = '',
+    this.email = '',
   });
   final String id;
   final String name;
@@ -27,6 +31,32 @@ class Company {
 
   /// Isi teks SVG logo; null berarti memakai ikon bawaan.
   final String? logoSvg;
+
+  /// Foto logo (JPG/PNG/WebP) dalam base64; diutamakan dari [logoSvg].
+  final String? logoImage;
+  final String address;
+  final String phoneNumber;
+  final String email;
+}
+
+/// Data profil perusahaan yang dapat diubah Manager.
+class CompanyProfileUpdate {
+  const CompanyProfileUpdate({
+    required this.name,
+    this.address = '',
+    this.phoneNumber = '',
+    this.email = '',
+  });
+  final String name;
+  final String address;
+  final String phoneNumber;
+  final String email;
+
+  String? validate() =>
+      CompanyValidators.name(name) ??
+      CompanyValidators.address(address) ??
+      AuthValidators.phone(phoneNumber) ??
+      CompanyValidators.email(email);
 }
 
 class CompanyContext {
@@ -84,6 +114,18 @@ abstract final class CompanyValidators {
   static String? email(String? value) => value == null || value.trim().isEmpty
       ? null
       : AuthValidators.email(value);
+
+  /// Batas sama dengan Firestore Rules (`validLogoImage`): base64 ±220 KB.
+  static const maxLogoImageLength = 300000;
+
+  static String? logoImage(String? value) {
+    if (value == null) return null;
+    if (value.isEmpty) return 'Foto logo kosong.';
+    if (value.length > maxLogoImageLength) {
+      return 'Foto logo terlalu besar. Pilih foto lain.';
+    }
+    return null;
+  }
 
   /// Batas sama dengan Firestore Rules (`validLogoSvg`).
   static const maxLogoBytes = 50 * 1024;

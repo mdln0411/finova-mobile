@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 import 'motion.dart';
+import 'squircle_icon_badge.dart';
 
 /// Header halaman bergaya playful: kartu gradasi lembut dengan ikon
 /// berwarna dan gelembung dekoratif. Muncul sekali dengan animasi.
@@ -82,42 +83,13 @@ class PageHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                IconBubble(icon: icon, color: color, size: 52),
+                SquircleIconBadge(icon: icon, bgColor: color, size: 52),
               ],
             ),
           ),
         ],
       ),
     ),
-  );
-}
-
-/// Ikon di dalam kotak bulat berwarna.
-class IconBubble extends StatelessWidget {
-  const IconBubble({
-    super.key,
-    required this.icon,
-    required this.color,
-    this.size = 44,
-    this.filled = true,
-  });
-  final IconData icon;
-  final Color color;
-  final double size;
-
-  /// `true` = latar berwarna penuh dengan ikon putih; `false` = latar pastel.
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: filled ? color : AppColors.soft(color),
-      borderRadius: BorderRadius.circular(size * .34),
-      boxShadow: filled ? softShadow(color) : null,
-    ),
-    child: Icon(icon, size: size * .5, color: filled ? Colors.white : color),
   );
 }
 

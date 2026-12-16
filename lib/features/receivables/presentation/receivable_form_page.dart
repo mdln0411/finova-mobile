@@ -12,6 +12,7 @@ import '../../transactions/domain/bill.dart';
 import '../../transactions/domain/finance_transaction.dart';
 import '../application/receivables_controller.dart';
 import '../domain/receivable.dart';
+import '../../../core/constants/app_icons.dart';
 
 class ReceivableFormPage extends StatefulWidget {
   const ReceivableFormPage({
@@ -150,7 +151,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                 maxLength: BillLimits.maxPartyName,
                 decoration: const InputDecoration(
                   labelText: 'Nama customer',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+                  prefixIcon: Icon(Icons.person_rounded),
                 ),
               ),
               const SizedBox(height: 12),
@@ -167,7 +168,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
               FadeSlideIn(
                 child: AmountFieldCard(
                   color: AppColors.purple,
-                  icon: Icons.call_received_rounded,
+                  icon: AppIcons.receivable,
                   child: TextField(
                     controller: _amount,
                     enabled: !busy,
@@ -201,7 +202,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Akun Pendapatan',
-                  prefixIcon: Icon(Icons.category_outlined),
+                  prefixIcon: Icon(Icons.category_rounded),
                 ),
                 items: [
                   for (final account in widget.revenueAccounts)
@@ -224,13 +225,13 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: busy ? null : _pickIssueDate,
-                icon: const Icon(Icons.today_outlined),
+                icon: const Icon(Icons.today_rounded),
                 label: Text('Tanggal tagihan: ${formatShortDate(_issueDate)}'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: busy ? null : _pickDueDate,
-                icon: const Icon(Icons.event_outlined),
+                icon: const Icon(Icons.event_rounded),
                 label: Text('Jatuh tempo: ${formatShortDate(_dueDate)}'),
               ),
               const SizedBox(height: 12),

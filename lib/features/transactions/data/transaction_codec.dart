@@ -13,9 +13,17 @@ abstract final class TransactionCodec {
     'categoryAccountId': draft.categoryAccountId,
     if (draft.receivableId != null) 'receivableId': draft.receivableId,
     if (draft.payableId != null) 'payableId': draft.payableId,
+    // Selalu ditulis agar edit dapat mengosongkan cost center / bukti.
+    'costCenterId': draft.costCenterId,
+    'counterparty': draft.normalizedCounterparty,
+    'hasReceipt': draft.hasReceipt,
   };
 
-  static FinanceTransaction fromDocument(String id, Map<String, dynamic> data) {
+  static FinanceTransaction fromDocument(
+    String id,
+    Map<String, dynamic> data, {
+    bool isSyncing = false,
+  }) {
     final type = TransactionType.values
         .where((value) => value.name == data['type'])
         .firstOrNull;
@@ -30,6 +38,9 @@ abstract final class TransactionCodec {
     final reason = data['rejectReason'];
     final receivableId = data['receivableId'];
     final payableId = data['payableId'];
+    final costCenterId = data['costCenterId'];
+    final counterparty = data['counterparty'];
+    final hasReceipt = data['hasReceipt'] ?? false;
     if (type == null ||
         status == null ||
         amount is! int ||
@@ -41,6 +52,9 @@ abstract final class TransactionCodec {
         data['createdBy'] is! String ||
         (receivableId != null && receivableId is! String) ||
         (payableId != null && payableId is! String) ||
+        (costCenterId != null && costCenterId is! String) ||
+        (counterparty != null && counterparty is! String) ||
+        hasReceipt is! bool ||
         createdAt is! Timestamp ||
         (approvedAt != null && approvedAt is! Timestamp) ||
         (approvedBy != null && approvedBy is! String) ||
@@ -62,6 +76,10 @@ abstract final class TransactionCodec {
       createdAt: createdAt.toDate(),
       receivableId: receivableId as String?,
       payableId: payableId as String?,
+      costCenterId: costCenterId as String?,
+      counterparty: counterparty as String?,
+      hasReceipt: hasReceipt,
+      isSyncing: isSyncing,
       approvedBy: approvedBy as String?,
       approvedAt: (approvedAt as Timestamp?)?.toDate(),
       rejectReason: reason as String?,

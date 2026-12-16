@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
+import '../../cost_centers/domain/cost_center.dart';
 import '../../ledger/domain/ledger_repository.dart';
 import '../../payables/domain/payable.dart';
 import '../../payables/domain/payables_repository.dart';
@@ -21,6 +22,7 @@ class ReportsController extends ChangeNotifier {
     required this.receivablesRepository,
     required this.payablesRepository,
     required this.companyId,
+    this.costCentersRepository,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     final now = _clock();
@@ -34,6 +36,10 @@ class ReportsController extends ChangeNotifier {
   final ReceivablesRepository receivablesRepository;
   final PayablesRepository payablesRepository;
   final String companyId;
+
+  /// Opsional: tanpa repository, laporan cost center hanya berisi
+  /// "Tanpa cost center" / "Cost center terhapus".
+  final CostCentersRepository? costCentersRepository;
   final DateTime Function() _clock;
 
   static const timeout = Duration(seconds: 25);
@@ -47,6 +53,7 @@ class ReportsController extends ChangeNotifier {
   List<ChartAccount>? _accounts;
   List<Receivable>? _receivables;
   List<Payable>? _payables;
+  List<CostCenter> _costCenters = const [];
 
   late DateTime from;
   late DateTime to;
@@ -126,6 +133,20 @@ class ReportsController extends ChangeNotifier {
       () => payablesRepository.watchPayables(companyId),
       (v) => _payables = v,
     );
+
+    // Nama cost center hanya pelengkap: kegagalannya tidak menggagalkan
+    // laporan utama.
+    final ccRepository = costCentersRepository;
+    if (ccRepository != null) {
+      _subscriptions.add(
+        _defer(() => ccRepository.watchCostCenters(companyId)).listen((value) {
+          if (_disposed || generation != _generation) return;
+          _costCenters = value;
+          _update();
+          _emit();
+        }, onError: (Object _) {}),
+      );
+    }
   }
 
   void _update() {
@@ -147,6 +168,7 @@ class ReportsController extends ChangeNotifier {
       transactions: transactions,
       receivables: receivables,
       payables: payables,
+      costCenters: _costCenters,
       from: from,
       to: to,
     );

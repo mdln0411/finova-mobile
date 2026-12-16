@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/finova_card.dart';
-import '../../../core/widgets/page_header.dart';
 import '../../auth/domain/auth_validators.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../application/company_controller.dart';
 import '../domain/company.dart';
+import '../../../core/widgets/squircle_icon_badge.dart';
 
 class CompanyInvitationsPage extends StatefulWidget {
   const CompanyInvitationsPage({
@@ -145,9 +145,10 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
                   children: [
                     Row(
                       children: [
-                        const IconBubble(
-                          icon: Icons.mail_outline_rounded,
-                          color: AppColors.purple,
+                        const SquircleIconBadge(
+                          icon: Icons.mail_rounded,
+                          bgColor: AppColors.purple,
+                          size: 44,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -272,10 +273,9 @@ class _MemberCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            IconBubble(
-              icon: Icons.person_outline_rounded,
-              color: member.active ? AppColors.mint : AppColors.muted,
-              filled: false,
+            SquircleIconBadge(
+              icon: Icons.person_rounded,
+              bgColor: member.active ? AppColors.mint : AppColors.muted,
               size: 40,
             ),
             const SizedBox(width: 12),
@@ -299,12 +299,12 @@ class _MemberCard extends StatelessWidget {
         member.active
             ? OutlinedButton.icon(
                 onPressed: onToggle,
-                icon: const Icon(Icons.person_off_outlined),
+                icon: const Icon(Icons.person_off_rounded),
                 label: const Text('Nonaktifkan'),
               )
             : FilledButton.icon(
                 onPressed: onToggle,
-                icon: const Icon(Icons.person_add_alt_1_outlined),
+                icon: const Icon(Icons.person_add_alt_1_rounded),
                 label: const Text('Aktifkan kembali'),
               ),
       ],

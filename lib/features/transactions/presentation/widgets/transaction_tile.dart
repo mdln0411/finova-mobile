@@ -4,8 +4,9 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/rupiah.dart';
 import '../../../../core/widgets/finova_card.dart';
-import '../../../../core/widgets/page_header.dart';
 import '../../domain/finance_transaction.dart';
+import '../../../../core/widgets/squircle_icon_badge.dart';
+import '../../../../core/constants/app_icons.dart';
 
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
@@ -14,11 +15,19 @@ class TransactionTile extends StatelessWidget {
     required this.accountName,
     this.onTap,
     this.footer,
+    this.costCenterName,
+    this.onViewReceipt,
   });
   final FinanceTransaction transaction;
   final String Function(String code) accountName;
   final VoidCallback? onTap;
   final Widget? footer;
+
+  /// Nama cost center transaksi, bila ada.
+  final String? costCenterName;
+
+  /// Membuka foto bukti; tombol tampil hanya bila transaksi punya bukti.
+  final VoidCallback? onViewReceipt;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +45,10 @@ class TransactionTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconBubble(
-                    icon: income
-                        ? Icons.south_west_rounded
-                        : Icons.north_east_rounded,
-                    color: income ? AppColors.mint : AppColors.pink,
-                    filled: false,
+                  SquircleIconBadge(
+                    icon: income ? AppIcons.income : AppIcons.expense,
+                    bgColor: income ? AppColors.mint : AppColors.pink,
+                    size: 44,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -54,6 +61,28 @@ class TransactionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                        if (tx.counterparty != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 13,
+                                  color: AppColors.muted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    tx.counterparty!,
+                                    key: const ValueKey('tx-counterparty'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         const SizedBox(height: 4),
                         Text(
                           '${formatShortDate(tx.date)} · ${accountName(tx.categoryAccountId)}',
@@ -69,6 +98,30 @@ class TransactionTile extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
+                        if (costCenterName != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  AppIcons.costCenter,
+                                  size: 13,
+                                  color: AppColors.sky,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    costCenterName!,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -89,9 +142,26 @@ class TransactionTile extends StatelessWidget {
                       color: income ? AppColors.mint : AppColors.text,
                     ),
                   ),
-                  StatusBadge(status: tx.status),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tx.isSyncing) ...[
+                        const SyncingBadge(),
+                        const SizedBox(width: 6),
+                      ],
+                      StatusBadge(status: tx.status),
+                    ],
+                  ),
                 ],
               ),
+              if (tx.hasReceipt && onViewReceipt != null) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: onViewReceipt,
+                  icon: const Icon(AppIcons.receipt, size: 18),
+                  label: const Text('Lihat foto bukti'),
+                ),
+              ],
               if (tx.status == TransactionStatus.rejected &&
                   tx.rejectReason != null) ...[
                 const SizedBox(height: 8),
@@ -157,4 +227,32 @@ class StatusBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Transaksi yang tersimpan offline dan belum diterima server.
+class SyncingBadge extends StatelessWidget {
+  const SyncingBadge({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+    decoration: BoxDecoration(
+      color: AppColors.soft(AppColors.orange, .18),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.cloud_upload_rounded, size: 14, color: Color(0xFF9A3412)),
+        SizedBox(width: 4),
+        Text(
+          'Menunggu sinyal',
+          style: TextStyle(
+            color: Color(0xFF9A3412),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 }

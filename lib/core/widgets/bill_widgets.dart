@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../utils/rupiah.dart';
 import 'finova_card.dart';
-import 'page_header.dart';
+import 'squircle_icon_badge.dart';
 
 /// Widget bersama untuk modul tagihan (piutang & utang) bergaya playful.
 
@@ -113,7 +113,7 @@ class BillCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBubble(icon: icon, color: color, filled: false),
+                    SquircleIconBadge(icon: icon, bgColor: color, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -270,7 +270,7 @@ class BillEmptyLine extends StatelessWidget {
     child: Row(
       children: [
         const Icon(
-          Icons.check_circle_outline_rounded,
+          Icons.check_circle_rounded,
           size: 18,
           color: AppColors.muted,
         ),
@@ -363,14 +363,11 @@ class BillHeroCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .2),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Icon(icon, color: Colors.white),
+                    SquircleIconBadge(
+                      icon: icon,
+                      bgColor: Colors.white.withValues(alpha: .2),
+                      size: 44,
+                      showShadow: false,
                     ),
                   ],
                 ),
@@ -477,7 +474,7 @@ class InfoNote extends StatelessWidget {
     super.key,
     required this.message,
     this.color = AppColors.primary,
-    this.icon = Icons.info_outline_rounded,
+    this.icon = Icons.info_rounded,
   });
   final String message;
   final Color color;
@@ -527,7 +524,7 @@ class AmountFieldCard extends StatelessWidget {
     ),
     child: Row(
       children: [
-        IconBubble(icon: icon, color: color),
+        SquircleIconBadge(icon: icon, bgColor: color, size: 44),
         const SizedBox(width: 12),
         Expanded(child: child),
       ],

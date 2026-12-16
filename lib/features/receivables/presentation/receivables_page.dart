@@ -19,6 +19,7 @@ import '../domain/receivable_status.dart';
 import '../domain/receivables_repository.dart';
 import 'receivable_detail_page.dart';
 import 'receivable_form_page.dart';
+import '../../../core/constants/app_icons.dart';
 
 class ReceivablesPage extends StatefulWidget {
   const ReceivablesPage({
@@ -150,19 +151,19 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
       remaining: settlement.remaining,
       dueDate: formatShortDate(receivable.dueDate),
       statusLabel: receivable.statusLabel(settlement),
-      icon: Icons.call_received_rounded,
+      icon: AppIcons.receivable,
       color: _accent,
       onTap: () => _openDetail(receivable),
       actions: [
         if (canEdit) ...[
           TextButton.icon(
             onPressed: _controller.busy ? null : () => _openForm(receivable),
-            icon: const Icon(Icons.edit_outlined, size: 18),
+            icon: const Icon(Icons.edit_rounded, size: 18),
             label: const Text('Edit'),
           ),
           TextButton.icon(
             onPressed: _controller.busy ? null : () => _delete(receivable),
-            icon: const Icon(Icons.delete_outline, size: 18),
+            icon: const Icon(Icons.delete_rounded, size: 18),
             label: const Text('Hapus'),
           ),
         ],
@@ -196,7 +197,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
           PageHeader(
             title: 'Piutang',
             subtitle: 'Pantau tagihan customer dan catat pembayaran setelah piutang disetujui.',
-            icon: Icons.call_received_rounded,
+            icon: AppIcons.receivable,
             color: _accent,
             trailing: _controller.loading
                 ? null

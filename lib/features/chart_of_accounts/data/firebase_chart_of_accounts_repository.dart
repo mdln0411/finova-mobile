@@ -166,4 +166,41 @@ class FirebaseChartOfAccountsRepository implements ChartOfAccountsRepository {
       throw _failure(error);
     }
   }
+
+  @override
+  Future<void> createAccount(String companyId, ChartAccount account) async {
+    try {
+      _validateCompany(companyId);
+      final error = account.validate();
+      if (error != null) throw ChartOfAccountsFailure(error);
+      if (!account.isPosting) {
+        throw const ChartOfAccountsFailure(
+          'Hanya akun posting yang dapat ditambahkan.',
+        );
+      }
+      final uid = _auth.currentUser!.uid;
+      final ref = _store
+          .collection('companies')
+          .doc(companyId)
+          .collection('chart_of_accounts')
+          .doc(account.code);
+      await _store
+          .runTransaction((transaction) async {
+            if ((await transaction.get(ref)).exists) {
+              throw const ChartOfAccountsFailure(
+                'Kode akun sudah dipakai. Silakan coba lagi.',
+              );
+            }
+            transaction.set(ref, {
+              ...ChartAccountCodec.values(account),
+              'createdBy': uid,
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          })
+          .timeout(const Duration(seconds: 25));
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 }

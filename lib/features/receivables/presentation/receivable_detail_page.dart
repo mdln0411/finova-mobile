@@ -18,6 +18,7 @@ import '../../transactions/domain/transactions_repository.dart';
 import '../application/receivables_controller.dart';
 import '../domain/receivable.dart';
 import '../domain/receivable_status.dart';
+import '../../../core/constants/app_icons.dart';
 
 class ReceivableDetailPage extends StatelessWidget {
   const ReceivableDetailPage({
@@ -132,7 +133,7 @@ class ReceivableDetailPage extends StatelessWidget {
                   amount: currentReceivable.amount,
                   remaining: remaining,
                   statusLabel: paymentStatus,
-                  icon: Icons.call_received_rounded,
+                  icon: AppIcons.receivable,
                   color: AppColors.purple,
                 ),
               ),
@@ -149,22 +150,22 @@ class ReceivableDetailPage extends StatelessWidget {
                       DetailLine(
                         'Jumlah piutang',
                         formatRupiah(currentReceivable.amount),
-                        icon: Icons.receipt_long_outlined,
+                        icon: Icons.receipt_long_rounded,
                       ),
                       DetailLine(
                         'Tanggal tagihan',
                         formatShortDate(currentReceivable.issueDate),
-                        icon: Icons.today_outlined,
+                        icon: Icons.today_rounded,
                       ),
                       DetailLine(
                         'Jatuh tempo',
                         formatShortDate(currentReceivable.dueDate),
-                        icon: Icons.event_outlined,
+                        icon: Icons.event_rounded,
                       ),
                       DetailLine(
                         'Persetujuan',
                         currentReceivable.status.label,
-                        icon: Icons.verified_outlined,
+                        icon: Icons.verified_rounded,
                       ),
                       if (currentReceivable.description.isNotEmpty)
                         DetailLine(
@@ -219,7 +220,7 @@ class ReceivableDetailPage extends StatelessWidget {
                           remaining,
                         )
                       : null,
-                  icon: const Icon(Icons.payments_outlined),
+                  icon: const Icon(Icons.payments_rounded),
                   label: const Text('Catat pembayaran'),
                 ),
                 if (!_hasReceivableAccount)

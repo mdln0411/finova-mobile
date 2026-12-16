@@ -42,7 +42,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       final safePhoto = photo != null && Uri.tryParse(photo)?.scheme == 'https'
           ? photo
           : null;
-      const fallback = Icon(Icons.person_outline_rounded, size: 42);
+      const fallback = Icon(Icons.person_rounded, size: 42);
       return AuthLayout(
         title: 'Lengkapi profil Anda.',
         subtitle: 'Periksa informasi akun Anda sebelum melanjutkan ke ruang kerja Finova.',
@@ -104,7 +104,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: 'Nama lengkap',
-                    prefixIcon: Icon(Icons.person_outline_rounded),
+                    prefixIcon: Icon(Icons.person_rounded),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -130,7 +130,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                   decoration: const InputDecoration(
                     labelText: 'Nomor telepon (opsional)',
                     hintText: '+62 812 3456 7890',
-                    prefixIcon: Icon(Icons.phone_outlined),
+                    prefixIcon: Icon(Icons.phone_rounded),
                   ),
                 ),
                 const SizedBox(height: 24),

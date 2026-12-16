@@ -88,6 +88,24 @@ abstract final class DashboardCalculator {
     final (receivableTotal, receivableCount) = outstanding(receivables);
     final (payableTotal, payableCount) = outstanding(payables);
 
+    final day = dateOnly(today);
+    final soonLimit = day.add(const Duration(days: DueReminder.window));
+    DueReminder reminder(Iterable<Bill> bills) {
+      var soon = 0;
+      var late = 0;
+      for (final bill in bills) {
+        if (!bill.isApproved) continue;
+        if (bill.settlement(approved).isPaid) continue;
+        final due = dateOnly(bill.dueDate);
+        if (due.isBefore(day)) {
+          late++;
+        } else if (!due.isAfter(soonLimit)) {
+          soon++;
+        }
+      }
+      return DueReminder(dueSoon: soon, overdue: late);
+    }
+
     final names = {for (final a in accounts) a.code: a.name};
     final recent = [...approved]
       ..sort((a, b) {
@@ -105,6 +123,8 @@ abstract final class DashboardCalculator {
       receivableCount: receivableCount,
       payables: payableTotal,
       payableCount: payableCount,
+      receivableReminder: reminder(receivables),
+      payableReminder: reminder(payables),
       activity: inPeriod.isEmpty ? const [] : activity,
       recentTransactions: [
         for (final tx in recent.take(recentLimit))

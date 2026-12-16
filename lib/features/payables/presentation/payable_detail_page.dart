@@ -18,6 +18,7 @@ import '../../transactions/domain/transactions_repository.dart';
 import '../application/payables_controller.dart';
 import '../domain/payable.dart';
 import '../domain/payable_status.dart';
+import '../../../core/constants/app_icons.dart';
 
 class PayableDetailPage extends StatelessWidget {
   const PayableDetailPage({
@@ -129,7 +130,7 @@ class PayableDetailPage extends StatelessWidget {
                   amount: currentPayable.amount,
                   remaining: remaining,
                   statusLabel: paymentStatus,
-                  icon: Icons.call_made_rounded,
+                  icon: AppIcons.payable,
                   color: AppColors.orange,
                 ),
               ),
@@ -146,22 +147,22 @@ class PayableDetailPage extends StatelessWidget {
                       DetailLine(
                         'Jumlah utang',
                         formatRupiah(currentPayable.amount),
-                        icon: Icons.receipt_long_outlined,
+                        icon: Icons.receipt_long_rounded,
                       ),
                       DetailLine(
                         'Tanggal tagihan',
                         formatShortDate(currentPayable.issueDate),
-                        icon: Icons.today_outlined,
+                        icon: Icons.today_rounded,
                       ),
                       DetailLine(
                         'Jatuh tempo',
                         formatShortDate(currentPayable.dueDate),
-                        icon: Icons.event_outlined,
+                        icon: Icons.event_rounded,
                       ),
                       DetailLine(
                         'Persetujuan',
                         currentPayable.status.label,
-                        icon: Icons.verified_outlined,
+                        icon: Icons.verified_rounded,
                       ),
                       if (currentPayable.description.isNotEmpty)
                         DetailLine(
@@ -214,7 +215,7 @@ class PayableDetailPage extends StatelessWidget {
                           remaining,
                         )
                       : null,
-                  icon: const Icon(Icons.payments_outlined),
+                  icon: const Icon(Icons.payments_rounded),
                   label: const Text('Catat pembayaran'),
                 ),
                 if (!_hasPayableAccount)

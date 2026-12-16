@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
+import 'package:finova/features/transactions/domain/transaction_receipt.dart';
 import 'package:finova/features/transactions/domain/transactions_repository.dart';
 
 /// Meniru aturan Rules secara sederhana: status awal pending dan
@@ -9,6 +10,9 @@ class FakeTransactionsRepository implements TransactionsRepository {
   FakeTransactionsRepository({this.uid = 'test-user'});
   final String uid;
   List<FinanceTransaction> items = [];
+
+  /// Foto bukti per ID transaksi.
+  final receipts = <String, ReceiptImage>{};
   TransactionFailure? readFailure;
   TransactionFailure? writeFailure;
   final calls = <String>[];
@@ -33,6 +37,7 @@ class FakeTransactionsRepository implements TransactionsRepository {
     TransactionDraft? draft,
     TransactionStatus? status,
     String? reason,
+    bool? hasReceipt,
   }) => FinanceTransaction(
     id: tx.id,
     type: draft?.type ?? tx.type,
@@ -49,6 +54,11 @@ class FakeTransactionsRepository implements TransactionsRepository {
     rejectReason: reason ?? tx.rejectReason,
     receivableId: draft == null ? tx.receivableId : draft.receivableId,
     payableId: draft == null ? tx.payableId : draft.payableId,
+    costCenterId: draft == null ? tx.costCenterId : draft.costCenterId,
+    counterparty: draft == null
+        ? tx.counterparty
+        : draft.normalizedCounterparty,
+    hasReceipt: hasReceipt ?? tx.hasReceipt,
   );
 
   void _replace(FinanceTransaction tx) {
@@ -65,15 +75,20 @@ class FakeTransactionsRepository implements TransactionsRepository {
   @override
   String newTransactionId(String companyId) => 'tx-${++_seq}';
 
+  /// Simulasi tanpa sinyal: create tersimpan lokal dan ditandai isSyncing.
+  bool offline = false;
+
   @override
-  Future<void> create(
+  Future<bool> create(
     String companyId,
     String id,
-    TransactionDraft draft,
-  ) async {
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+  }) async {
     calls.add('create:$id');
     if (writeFailure != null) throw writeFailure!;
-    if (items.any((tx) => tx.id == id)) return;
+    final existing = items.where((tx) => tx.id == id).firstOrNull;
+    if (existing != null) return !existing.isSyncing;
     items = [
       ...items,
       FinanceTransaction(
@@ -89,30 +104,62 @@ class FakeTransactionsRepository implements TransactionsRepository {
         createdAt: DateTime.now(),
         receivableId: draft.receivableId,
         payableId: draft.payableId,
+        costCenterId: draft.costCenterId,
+        counterparty: draft.normalizedCounterparty,
+        hasReceipt: receipt != null,
+        isSyncing: offline,
       ),
     ];
+    if (receipt != null) receipts[id] = receipt;
     _publish();
+    return !offline;
   }
 
   @override
   Future<void> update(
     String companyId,
     String id,
-    TransactionDraft draft,
-  ) async {
+    TransactionDraft draft, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) async {
     calls.add('update:$id');
     if (writeFailure != null) throw writeFailure!;
-    _replace(_copy(_pending(id), draft: draft));
+    final tx = _pending(id);
+    if (receipt != null) {
+      receipts[id] = receipt;
+    } else if (removeReceipt) {
+      receipts.remove(id);
+    }
+    _replace(
+      _copy(
+        tx,
+        draft: draft,
+        hasReceipt: receipt != null || (tx.hasReceipt && !removeReceipt),
+      ),
+    );
     _publish();
   }
 
   @override
-  Future<void> delete(String companyId, String id) async {
+  Future<void> delete(
+    String companyId,
+    String id, {
+    bool hasReceipt = false,
+  }) async {
     calls.add('delete:$id');
     if (writeFailure != null) throw writeFailure!;
     _pending(id);
     items = items.where((tx) => tx.id != id).toList();
+    receipts.remove(id);
     _publish();
+  }
+
+  @override
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id) async {
+    calls.add('fetchReceipt:$id');
+    if (readFailure != null) throw readFailure!;
+    return receipts[id];
   }
 
   @override

@@ -7,7 +7,8 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/rupiah.dart';
 import '../domain/financial_report.dart';
 
-/// Membuat dokumen PDF laporan keuangan (laba rugi, neraca, arus kas).
+/// Membuat dokumen PDF laporan keuangan (laba rugi, neraca, arus kas,
+/// cost center).
 Future<Uint8List> buildReportPdf({
   required String companyName,
   required FinancialReport report,
@@ -141,6 +142,30 @@ Future<Uint8List> buildReportPdf({
         row('Total kas keluar', cash.totalOutflow, bold: true),
         row('Arus kas bersih', cash.netCashFlow, bold: true),
         row('Saldo kas akhir', cash.closingCash, bold: true),
+
+        title('Laba Rugi per Cost Center'),
+        if (report.costCenters.lines.isEmpty)
+          pw.Text(
+            'Belum ada pendapatan atau beban pada periode ini.',
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey),
+          )
+        else
+          for (final line in report.costCenters.lines) ...[
+            heading('${line.name} (${line.transactionCount} transaksi)'),
+            row('Pendapatan', line.revenue, indent: 1),
+            row('Beban', line.expense, indent: 1),
+            row(line.net >= 0 ? 'Laba' : 'Rugi', line.net, bold: true),
+          ],
+        if (report.costCenters.lines.length > 1)
+          row('Total laba/rugi', report.costCenters.totalNet, bold: true),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 6),
+          child: pw.Text(
+            'Hanya transaksi pemasukan/pengeluaran; piutang dan utang belum '
+            'memiliki cost center.',
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey),
+          ),
+        ),
       ],
     ),
   );

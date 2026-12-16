@@ -10,6 +10,8 @@ import '../features/transactions/domain/transactions_repository.dart';
 import '../features/ledger/domain/ledger_repository.dart';
 import '../features/receivables/domain/receivables_repository.dart';
 import '../features/payables/domain/payables_repository.dart';
+import '../features/cost_centers/domain/cost_center.dart';
+import '../core/notifications/due_reminders.dart';
 
 import 'routes/app_router.dart';
 import 'splash_gate.dart';
@@ -25,6 +27,8 @@ class FinovaApp extends StatefulWidget {
     this.ledgerRepository,
     this.receivablesRepository,
     this.payablesRepository,
+    this.costCentersRepository,
+    this.reminderNotifier,
   });
   final AuthController authController;
   final CompanyRepository? companyRepository;
@@ -33,6 +37,10 @@ class FinovaApp extends StatefulWidget {
   final LedgerRepository? ledgerRepository;
   final ReceivablesRepository? receivablesRepository;
   final PayablesRepository? payablesRepository;
+  final CostCentersRepository? costCentersRepository;
+
+  /// Notifikasi jatuh tempo; null di test agar plugin tidak dipanggil.
+  final ReminderNotifier? reminderNotifier;
   @override
   State<FinovaApp> createState() => _FinovaAppState();
 }
@@ -50,9 +58,28 @@ class _FinovaAppState extends State<FinovaApp> {
     ledgerRepository: widget.ledgerRepository,
     receivablesRepository: widget.receivablesRepository,
     payablesRepository: widget.payablesRepository,
+    costCentersRepository: widget.costCentersRepository,
+    reminderNotifier: widget.reminderNotifier,
   );
+  bool _signedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _signedIn = widget.authController.user != null;
+    widget.authController.addListener(_onAuthChanged);
+  }
+
+  /// Keluar akun: hapus pengingat agar tidak bocor ke pengguna berikutnya.
+  void _onAuthChanged() {
+    final signedIn = widget.authController.user != null;
+    if (_signedIn && !signedIn) widget.reminderNotifier?.clear();
+    _signedIn = signedIn;
+  }
+
   @override
   void dispose() {
+    widget.authController.removeListener(_onAuthChanged);
     _router.dispose();
     _company.dispose();
     super.dispose();
