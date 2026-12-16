@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../transactions/domain/transactions_repository.dart';
+import '../domain/approval_update.dart';
+
+/// Memantau transaksi milik pengguna yang sedang masuk dan mengabarkan
+/// ketika Manager menyetujui atau menolaknya: notifikasi perangkat untuk
+/// keputusan baru, plus kotak masuk dengan penanda belum dibaca.
+///
+/// Notifikasi hanya muncul selama aplikasi berjalan (termasuk di latar).
+/// Keputusan yang terjadi saat aplikasi ditutup dikabarkan begitu aplikasi
+/// dibuka lagi, karena penandanya disimpan di perangkat.
+class ApprovalUpdatesController extends ChangeNotifier {
+  ApprovalUpdatesController({
+    required this.repository,
+    NoticeStore? store,
+    this.alerts,
+    DateTime Function()? clock,
+  }) : store = store ?? MemoryNoticeStore(),
+       _clock = clock ?? DateTime.now;
+
+  final TransactionsRepository repository;
+  final NoticeStore store;
+  final ApprovalAlerts? alerts;
+  final DateTime Function() _clock;
+
+  /// Batas notifikasi sekaligus agar tidak membanjiri perangkat.
+  static const maxAlertsAtOnce = 5;
+
+  StreamSubscription<Object?>? _subscription;
+  String? _companyId;
+  String? _userId;
+  int _generation = 0;
+  bool _disposed = false;
+
+  DateTime? _readMark;
+  DateTime? _alertMark;
+
+  /// Kabar terbaru lebih dulu.
+  List<ApprovalUpdate> updates = const [];
+
+  bool isUnread(ApprovalUpdate update) {
+    final mark = _readMark;
+    return mark != null && update.at.isAfter(mark);
+  }
+
+  int get unreadCount => updates.where(isUnread).length;
+
+  String _key(String kind) => 'approval_$kind:$_userId:$_companyId';
+
+  /// Mengganti pengguna/perusahaan yang dipantau; null berarti berhenti.
+  void bind({String? companyId, String? userId}) {
+    if (companyId == _companyId && userId == _userId) return;
+    _companyId = companyId;
+    _userId = userId;
+    final generation = ++_generation;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    updates = const [];
+    _readMark = null;
+    _alertMark = null;
+    _emit();
+    if (companyId == null || userId == null) return;
+    unawaited(_start(generation, companyId, userId));
+  }
+
+  Future<void> _start(int generation, String companyId, String userId) async {
+    final now = _clock().toUtc();
+    var read = await store.read(_key('read'));
+    var alerted = await store.read(_key('alerted'));
+    if (_stale(generation)) return;
+    // Pertama kali di perangkat ini: keputusan lama tidak dikabarkan ulang.
+    if (read == null) {
+      read = now;
+      await store.write(_key('read'), now);
+    }
+    if (alerted == null) {
+      alerted = now;
+      await store.write(_key('alerted'), now);
+    }
+    if (_stale(generation)) return;
+    _readMark = read;
+    _alertMark = alerted;
+    _subscription = _defer(() => repository.watchTransactions(companyId))
+        .listen(
+          (items) {
+            if (_stale(generation)) return;
+            updates = ApprovalUpdate.forUser(items, userId);
+            _emit();
+            unawaited(_alertNew(generation));
+          },
+          // Gagal memuat cukup tanpa kabar; halaman transaksi menampilkan
+          // galatnya sendiri.
+          onError: (Object _) {},
+        );
+  }
+
+  Future<void> _alertNew(int generation) async {
+    final mark = _alertMark;
+    if (mark == null || updates.isEmpty) return;
+    final fresh = updates.where((u) => u.at.isAfter(mark)).toList();
+    if (fresh.isEmpty) return;
+    final newest = fresh.first.at;
+    _alertMark = newest;
+    await store.write(_key('alerted'), newest);
+    final notifier = alerts;
+    if (notifier == null || _stale(generation)) return;
+    for (final update in fresh.take(maxAlertsAtOnce)) {
+      await notifier.show(update);
+    }
+  }
+
+  /// Kotak masuk dibuka: semua kabar dianggap sudah dibaca.
+  Future<void> markAllRead() async {
+    if (updates.isEmpty || unreadCount == 0) return;
+    final newest = updates.first.at;
+    _readMark = newest;
+    _emit();
+    await store.write(_key('read'), newest);
+  }
+
+  bool _stale(int generation) => _disposed || generation != _generation;
+
+  static Stream<T> _defer<T>(Stream<T> Function() create) async* {
+    yield* create();
+  }
+
+  void _emit() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+}

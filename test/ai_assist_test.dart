@@ -296,4 +296,103 @@ LAYANAN KONSUMEN SMS/WA 0811-1500-280
     ]);
     expect(model.trainingSize, 1);
   });
+
+  group('Struk pemasukan', () {
+    const notaPenjualan = '''
+CV SINAR KRIYA NUSANTARA
+Jl. Kenanga No. 8, Yogyakarta
+Telp: 0274-551234
+NOTA PENJUALAN
+No. Nota: INV-2026-1207
+Tanggal: 15/12/2026 14:05
+Pelanggan: Toko Rahayu (reseller)
+--------------------------------
+Tas Anyaman Pandan     10 x 75.000   750.000
+Dompet Batik Tulis     20 x 35.000   700.000
+Taplak Meja Tenun       5 x 120.000  600.000
+--------------------------------
+SUBTOTAL                           2.050.000
+DISKON RESELLER 5%                  -102.500
+TOTAL PENJUALAN                 Rp 1.947.500
+TRANSFER BCA                       1.947.500
+Total Item: 35
+Terima kasih atas pesanan Anda
+Ikuti kami di @sinarkriya
+''';
+
+    const kwitansi = '''
+STUDIO GRAFIKA KREASI
+Jl. Dahlia No. 21, Semarang
+KWITANSI
+No. Kwitansi: KW-0412/XII/2026
+Sudah terima dari: PT Boga Lestari
+Untuk pembayaran: Jasa desain logo dan konsultasi branding (proyek tahap 1)
+Terbilang: Tiga juta lima ratus ribu rupiah
+JUMLAH  Rp 3.500.000
+Semarang, 16 Desember 2026
+''';
+
+    final revenues = categoriesFor(TransactionType.income);
+    final model = CategoryClassifier.train(const []);
+
+    test('nota penjualan: pelanggan jadi pihak, barang jadi penjualan', () {
+      final r = ReceiptParser.parse(notaPenjualan);
+      expect(r.amount, 1947500);
+      expect(r.date, DateTime.utc(2026, 12, 15));
+      expect(r.merchant, 'CV SINAR KRIYA NUSANTARA');
+      expect(r.customer, 'Toko Rahayu');
+      expect(r.counterpartyFor(income: true), 'Toko Rahayu');
+      expect(r.counterpartyFor(income: false), 'CV SINAR KRIYA NUSANTARA');
+      expect(
+        r.summaryFor(income: true),
+        'Penjualan tas anyaman pandan, dompet batik tulis, taplak meja tenun',
+      );
+      expect(r.summary, startsWith('Belanja tas anyaman pandan'));
+      final top = model.suggest(r.classifiableText, revenues).first;
+      expect(top.account.code, '4100');
+    });
+
+    test('kwitansi jasa: penerima, tujuan pembayaran, bulan bernama', () {
+      final r = ReceiptParser.parse(kwitansi);
+      expect(r.amount, 3500000);
+      expect(r.date, DateTime.utc(2026, 12, 16));
+      expect(r.customer, 'PT Boga Lestari');
+      expect(
+        r.purpose,
+        'Jasa desain logo dan konsultasi branding (proyek tahap 1)',
+      );
+      expect(r.summaryFor(income: true), r.purpose);
+      final top = model.suggest(r.classifiableText, revenues).first;
+      expect(top.account.code, '4200');
+    });
+
+    test('nama pelanggan di baris berikutnya dan pelanggan umum', () {
+      expect(
+        ReceiptParser.findCustomer(['Kepada Yth.', 'Bapak Andi Wijaya']),
+        'Bapak Andi Wijaya',
+      );
+      expect(ReceiptParser.findCustomer(['Pelanggan: UMUM']), isNull);
+      expect(ReceiptParser.findCustomer(['Customer: -']), isNull);
+      // Kalimat layanan pelanggan bukan nama pelanggan.
+      expect(
+        ReceiptParser.findCustomer(['Customer service 0800-123-456']),
+        isNull,
+      );
+      expect(ReceiptParser.findCustomer(['TERIMA KASIH']), isNull);
+    });
+
+    test('tanpa pelanggan: pihak pemasukan dibiarkan kosong', () {
+      final r = ReceiptParser.parse('''
+CV SINAR KRIYA NUSANTARA
+15/12/2026
+TOTAL 150.000
+''');
+      expect(r.counterpartyFor(income: true), isNull);
+      expect(r.summaryFor(income: true), isNull);
+      expect(
+        r.summaryFor(income: false),
+        'Belanja di CV SINAR KRIYA NUSANTARA',
+      );
+    });
+  });
 }

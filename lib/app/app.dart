@@ -6,7 +6,10 @@ import '../features/company/application/company_controller.dart';
 import '../features/company/data/firebase_company_repository.dart';
 import '../features/company/domain/company_repository.dart';
 import '../features/chart_of_accounts/domain/chart_of_accounts_repository.dart';
+import '../features/transactions/data/firebase_transactions_repository.dart';
 import '../features/transactions/domain/transactions_repository.dart';
+import '../features/notifications/application/approval_updates_controller.dart';
+import '../features/notifications/domain/approval_update.dart';
 import '../features/ledger/domain/ledger_repository.dart';
 import '../features/receivables/domain/receivables_repository.dart';
 import '../features/payables/domain/payables_repository.dart';
@@ -29,6 +32,8 @@ class FinovaApp extends StatefulWidget {
     this.payablesRepository,
     this.costCentersRepository,
     this.reminderNotifier,
+    this.approvalAlerts,
+    this.noticeStore,
   });
   final AuthController authController;
   final CompanyRepository? companyRepository;
@@ -41,6 +46,12 @@ class FinovaApp extends StatefulWidget {
 
   /// Notifikasi jatuh tempo; null di test agar plugin tidak dipanggil.
   final ReminderNotifier? reminderNotifier;
+
+  /// Notifikasi persetujuan transaksi; null di test.
+  final ApprovalAlerts? approvalAlerts;
+
+  /// Penanda kabar dibaca; null = di memori saja.
+  final NoticeStore? noticeStore;
   @override
   State<FinovaApp> createState() => _FinovaAppState();
 }
@@ -50,11 +61,20 @@ class _FinovaAppState extends State<FinovaApp> {
     widget.authController,
     widget.companyRepository ?? FirebaseCompanyRepository(),
   );
+  late final TransactionsRepository _transactions =
+      widget.transactionsRepository ?? FirebaseTransactionsRepository();
+  late final ApprovalUpdatesController _approvalUpdates =
+      ApprovalUpdatesController(
+        repository: _transactions,
+        store: widget.noticeStore,
+        alerts: widget.approvalAlerts,
+      );
   late final GoRouter _router = createAppRouter(
     auth: widget.authController,
     company: _company,
     chartRepository: widget.chartRepository,
-    transactionsRepository: widget.transactionsRepository,
+    transactionsRepository: _transactions,
+    approvalUpdates: _approvalUpdates,
     ledgerRepository: widget.ledgerRepository,
     receivablesRepository: widget.receivablesRepository,
     payablesRepository: widget.payablesRepository,
@@ -68,19 +88,30 @@ class _FinovaAppState extends State<FinovaApp> {
     super.initState();
     _signedIn = widget.authController.user != null;
     widget.authController.addListener(_onAuthChanged);
+    _company.addListener(_bindApprovalUpdates);
+    _bindApprovalUpdates();
   }
+
+  /// Kabar persetujuan mengikuti pengguna dan perusahaan yang sedang aktif.
+  void _bindApprovalUpdates() => _approvalUpdates.bind(
+    companyId: _company.context?.company.id,
+    userId: widget.authController.user?.uid,
+  );
 
   /// Keluar akun: hapus pengingat agar tidak bocor ke pengguna berikutnya.
   void _onAuthChanged() {
     final signedIn = widget.authController.user != null;
     if (_signedIn && !signedIn) widget.reminderNotifier?.clear();
     _signedIn = signedIn;
+    _bindApprovalUpdates();
   }
 
   @override
   void dispose() {
     widget.authController.removeListener(_onAuthChanged);
+    _company.removeListener(_bindApprovalUpdates);
     _router.dispose();
+    _approvalUpdates.dispose();
     _company.dispose();
     super.dispose();
   }

@@ -5,12 +5,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../features/notifications/domain/approval_update.dart';
 import 'due_reminders.dart';
 
 /// Pengingat jatuh tempo lewat notifikasi lokal perangkat. Jadwal tetap
 /// berbunyi walau aplikasi ditutup, dan dipasang ulang setelah HP restart.
+/// Juga menampilkan kabar persetujuan transaksi ([ApprovalAlerts]).
 /// Seluruh galat ditelan (dicatat saja): notifikasi bukan fungsi inti.
-class LocalReminderNotifier implements ReminderNotifier {
+class LocalReminderNotifier implements ReminderNotifier, ApprovalAlerts {
   LocalReminderNotifier({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
@@ -29,6 +31,22 @@ class LocalReminderNotifier implements ReminderNotifier {
     ),
     iOS: DarwinNotificationDetails(),
   );
+
+  static const _approvalDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'approval_updates',
+      'Status persetujuan',
+      channelDescription:
+          'Kabar saat transaksi yang Anda ajukan disetujui atau ditolak.',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+
+  /// ID notifikasi persetujuan dipisah dari ID pengingat (1..60).
+  static int _approvalId(String transactionId) =>
+      100000 + (transactionId.hashCode & 0x3FFFFFF);
 
   bool get _supported =>
       !kIsWeb &&
@@ -125,6 +143,22 @@ class LocalReminderNotifier implements ReminderNotifier {
     } catch (error) {
       _last = null; // Coba lagi pada pembaruan data berikutnya.
       developer.log('jadwal gagal: $error', name: 'finova.reminder');
+    }
+  }
+
+  @override
+  Future<void> show(ApprovalUpdate update) async {
+    if (!_supported || !await _init()) return;
+    try {
+      await _askPermission();
+      await _plugin.show(
+        id: _approvalId(update.id),
+        title: update.title,
+        body: update.body,
+        notificationDetails: _approvalDetails,
+      );
+    } catch (error) {
+      developer.log('notifikasi gagal: $error', name: 'finova.reminder');
     }
   }
 

@@ -34,6 +34,8 @@ import '../../features/ledger/domain/ledger_repository.dart';
 import '../../features/ledger/data/firebase_ledger_repository.dart';
 import '../../features/ledger/presentation/ledger_page.dart';
 import '../../core/notifications/due_reminders.dart';
+import '../../features/notifications/application/approval_updates_controller.dart';
+import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/cost_centers/domain/cost_center.dart';
 import '../../features/cost_centers/data/firebase_cost_centers_repository.dart';
 import '../../features/cost_centers/presentation/cost_centers_page.dart';
@@ -48,6 +50,7 @@ GoRouter createAppRouter({
   PayablesRepository? payablesRepository,
   CostCentersRepository? costCentersRepository,
   ReminderNotifier? reminderNotifier,
+  ApprovalUpdatesController? approvalUpdates,
   String initialLocation = '/',
 }) {
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
@@ -195,6 +198,7 @@ GoRouter createAppRouter({
                   payablesRepository: apRepository,
                   transactionsRepository: txRepository,
                   reminders: reminderNotifier,
+                  approvalUpdates: approvalUpdates,
                 );
               },
             ),
@@ -337,6 +341,12 @@ GoRouter createAppRouter({
                 costCentersRepository: ccRepository,
               ),
             ),
+          ),
+          GoRoute(
+            path: '/notifications',
+            builder: (context, state) => approvalUpdates == null
+                ? const SizedBox.shrink()
+                : NotificationsPage(controller: approvalUpdates),
           ),
           GoRoute(
             path: '/settings',

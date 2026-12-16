@@ -182,4 +182,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5500 · Beban transportasi'), findsOneWidget);
   });
+
+  testWidgets('Struk pemasukan: pihak = pelanggan, keterangan penjualan', (
+    tester,
+  ) async {
+    ImagePickerPlatform.instance = _FakePicker();
+    await pumpForm(tester, reader: _FakeReader(_salesText));
+    await tester.tap(find.text('Pemasukan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Galeri'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Toko Rahayu'), findsOneWidget);
+    expect(find.text('CV SINAR KRIYA'), findsNothing);
+    expect(
+      find.text('Penjualan tas anyaman pandan, dompet batik tulis'),
+      findsOneWidget,
+    );
+    expect(find.text('4100 · Penjualan barang'), findsOneWidget);
+  });
+
+  testWidgets('Ganti jenis setelah OCR: isian AI disusun ulang', (
+    tester,
+  ) async {
+    ImagePickerPlatform.instance = _FakePicker();
+    await pumpForm(tester, reader: _FakeReader(_salesText));
+    // Foto dibaca saat jenis masih Pengeluaran.
+    await tester.tap(find.text('Galeri'));
+    await tester.pumpAndSettle();
+    expect(find.text('CV SINAR KRIYA'), findsOneWidget);
+    expect(find.textContaining('Belanja tas anyaman'), findsOneWidget);
+
+    await tester.tap(find.text('Pemasukan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Toko Rahayu'), findsOneWidget);
+    expect(find.text('CV SINAR KRIYA'), findsNothing);
+    expect(find.textContaining('Penjualan tas anyaman'), findsOneWidget);
+
+    // Isian yang diketik pengguna tidak ikut diganti.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Keterangan'),
+      'Order grosir',
+    );
+    await tester.tap(find.text('Pengeluaran'));
+    await tester.pumpAndSettle();
+    expect(find.text('Order grosir'), findsOneWidget);
+    expect(find.text('CV SINAR KRIYA'), findsOneWidget);
+  });
 }
+
+const _salesText = '''
+CV SINAR KRIYA
+NOTA PENJUALAN
+Tanggal: 15/12/2026 14:05
+Pelanggan: Toko Rahayu
+Tas Anyaman Pandan   10 x 75.000   750.000
+Dompet Batik Tulis   20 x 35.000   700.000
+TOTAL PENJUALAN               Rp 1.450.000
+''';

@@ -85,6 +85,15 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   /// Kategori yang terakhir diisi otomatis oleh AI (untuk penanda di form).
   String? _aiCategory;
 
+  /// Hasil OCR terakhir, disimpan agar keterangan dan pihak transaksi bisa
+  /// disesuaikan ulang bila jenis transaksi diganti setelah foto dibaca.
+  ParsedReceipt? _parsed;
+
+  /// Nilai yang terakhir diisi AI; bila pengguna belum mengubahnya, nilai ini
+  /// boleh diganti saat jenis transaksi berubah.
+  String? _aiDescription;
+  String? _aiCounterparty;
+
   /// Tanggal sudah dipilih manual: OCR tidak boleh menimpanya.
   bool _dateTouched = false;
 
@@ -216,27 +225,14 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           _date = date;
           filled.add('tanggal');
         }
-        final summary = parsed.summary;
-        if (summary != null && _description.text.trim().isEmpty) {
-          _description.text = summary.length > TransactionLimits.maxDescription
-              ? summary.substring(0, TransactionLimits.maxDescription)
-              : summary;
+        _parsed = parsed;
+        if (_description.text.trim().isEmpty && _fillDescription(parsed)) {
           filled.add('keterangan');
         }
-        final merchant = parsed.merchant;
-        if (merchant != null && _counterparty.text.trim().isEmpty) {
-          _counterparty.text = merchant;
+        if (_counterparty.text.trim().isEmpty && _fillCounterparty(parsed)) {
           filled.add('pihak transaksi');
         }
-        final hasCategory = _categories.any((a) => a.code == _category);
-        final top = _suggestions.firstOrNull;
-        if (!hasCategory &&
-            top != null &&
-            top.confidence >= _autoFillThreshold) {
-          _category = top.account.code;
-          _aiCategory = top.account.code;
-          filled.add('kategori');
-        }
+        if (_fillCategory()) filled.add('kategori');
         _aiNotice = filled.isEmpty
             ? 'Struk terbaca, tetapi tidak ada data yang bisa diisi otomatis.'
             : 'AI mengisi ${filled.join(', ')} dari struk. '
@@ -253,8 +249,64 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  bool get _isIncome => _type == TransactionType.income;
+
+  /// Mengisi keterangan dari [parsed] sesuai jenis transaksi.
+  bool _fillDescription(ParsedReceipt parsed) {
+    final summary = parsed.summaryFor(income: _isIncome);
+    if (summary == null) return false;
+    _description.text = summary.length > TransactionLimits.maxDescription
+        ? summary.substring(0, TransactionLimits.maxDescription)
+        : summary;
+    _aiDescription = _description.text;
+    return true;
+  }
+
+  /// Pengeluaran: toko penerbit struk. Pemasukan: pelanggan di struk, karena
+  /// penerbit struk pemasukan adalah perusahaan sendiri.
+  bool _fillCounterparty(ParsedReceipt parsed) {
+    final party = parsed.counterpartyFor(income: _isIncome);
+    if (party == null) return false;
+    _counterparty.text = party.length > TransactionLimits.maxCounterparty
+        ? party.substring(0, TransactionLimits.maxCounterparty)
+        : party;
+    _aiCounterparty = _counterparty.text;
+    return true;
+  }
+
+  /// Mengisi kategori bila belum dipilih dan AI cukup yakin.
+  bool _fillCategory() {
+    if (_categories.any((a) => a.code == _category)) return false;
+    final top = _suggestions.firstOrNull;
+    if (top == null || top.confidence < _autoFillThreshold) return false;
+    _category = top.account.code;
+    _aiCategory = top.account.code;
+    return true;
+  }
+
+  /// Jenis transaksi diganti: isian AI dari struk yang belum diubah pengguna
+  /// disusun ulang mengikuti jenis baru. Isian pengguna tidak disentuh.
+  void _changeType(TransactionType type) => setState(() {
+    _type = type;
+    _category = null;
+    final parsed = _parsed;
+    if (parsed == null) return;
+    if (_description.text == _aiDescription) {
+      _description.clear();
+      _aiDescription = null;
+      _fillDescription(parsed);
+    }
+    if (_counterparty.text == _aiCounterparty) {
+      _counterparty.clear();
+      _aiCounterparty = null;
+      _fillCounterparty(parsed);
+    }
+    _fillCategory();
+  });
+
   void _clearReceipt() => setState(() {
     _receipt = null;
+    _parsed = null;
     _ocrText = '';
     _aiNotice = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
@@ -325,10 +377,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   selected: {_type},
                   onSelectionChanged: busy || _isReceivablePayment
                       ? null
-                      : (value) => setState(() {
-                          _type = value.first;
-                          _category = null;
-                        }),
+                      : (value) => _changeType(value.first),
                 ),
                 const SizedBox(height: 16),
                 FadeSlideIn(

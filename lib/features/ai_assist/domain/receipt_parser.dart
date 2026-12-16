@@ -5,6 +5,8 @@ class ParsedReceipt {
     this.amount,
     this.date,
     this.merchant,
+    this.customer,
+    this.purpose,
     this.items = const [],
   });
 
@@ -14,20 +16,42 @@ class ParsedReceipt {
   /// Total belanja dalam Rupiah utuh.
   final int? amount;
   final DateTime? date;
+
+  /// Penerbit struk (baris nama di kepala struk).
   final String? merchant;
+
+  /// Pihak yang ditagih/membayar, dari baris seperti "Pelanggan: …",
+  /// "Kepada Yth. …", atau "Sudah terima dari: …".
+  final String? customer;
+
+  /// Tujuan pembayaran dari baris "Untuk pembayaran: …" (kwitansi).
+  final String? purpose;
 
   /// Nama barang/jasa yang dibeli, urut seperti di struk.
   final List<String> items;
 
-  /// Keterangan singkat dari isi struk, mis. "Belanja indomie goreng,
-  /// aqua 600ml, dll". Null bila tidak ada barang maupun nama toko.
-  String? get summary {
+  /// Keterangan singkat untuk transaksi pengeluaran, mis. "Belanja indomie
+  /// goreng, aqua 600ml, dll". Null bila tidak ada isi yang bisa dipakai.
+  String? get summary => summaryFor(income: false);
+
+  /// Keterangan singkat sesuai jenis transaksi. Struk pemasukan diterbitkan
+  /// perusahaan sendiri, jadi isinya penjualan, bukan belanja.
+  String? summaryFor({required bool income}) {
     if (items.isNotEmpty) {
       final shown = items.take(3).map((i) => i.toLowerCase()).join(', ');
-      return items.length > 3 ? 'Belanja $shown, dll' : 'Belanja $shown';
+      final verb = income ? 'Penjualan' : 'Belanja';
+      return items.length > 3 ? '$verb $shown, dll' : '$verb $shown';
     }
+    if (purpose != null) return purpose;
+    if (income) return customer == null ? null : 'Penerimaan dari $customer';
     return merchant == null ? null : 'Belanja di $merchant';
   }
+
+  /// Pihak transaksi sesuai jenisnya. Pengeluaran: toko penerbit struk.
+  /// Pemasukan: pelanggan yang tertulis di struk; penerbitnya adalah
+  /// perusahaan sendiri sehingga tidak pernah dipakai.
+  String? counterpartyFor({required bool income}) =>
+      income ? customer : merchant;
 
   bool get isEmpty => amount == null && date == null && merchant == null;
 
@@ -53,6 +77,8 @@ abstract final class ReceiptParser {
       amount: findTotal(lines),
       date: findDate(lines),
       merchant: merchant,
+      customer: findCustomer(lines),
+      purpose: findPurpose(lines),
       items: findItems(lines, merchant: merchant),
     );
   }
@@ -322,6 +348,79 @@ abstract final class ReceiptParser {
       final cleaned = line.replaceAll(RegExp(r'[^\w\s&.\-]'), '').trim();
       if (cleaned.length < 3) continue;
       return cleaned.length > 60 ? cleaned.substring(0, 60) : cleaned;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------- pelanggan/tujuan
+
+  /// Label pihak yang ditagih/membayar di nota penjualan, faktur, kwitansi.
+  /// Grup 1: label, grup 2: pemisah, grup 3: isi.
+  static final _customerLabel = RegExp(
+    r'^((?:nama\s+)?(?:pelanggan|customer|konsumen|pembeli|klien|client|'
+    r'bill\s*to|ditagihkan\s*(?:kepada|ke))|kepada(?:\s+yth)?|kpd|yth|'
+    r'(?:sudah\s+|telah\s+)?(?:di)?terima\s+dari|received\s+from)'
+    r'\s*\.?\s*([:\-]?)\s*(.*)$',
+    caseSensitive: false,
+  );
+
+  /// Label yang wajar ditulis tanpa titik dua ("Kepada Yth. …",
+  /// "Sudah terima dari …"). Label lain wajib memakai ":" agar kalimat
+  /// seperti "Customer service 0800…" tidak terbaca sebagai pelanggan.
+  static final _labelWithoutColon = RegExp(
+    r'^(kepada|kpd|yth|sudah|telah|diterima|terima|received)',
+    caseSensitive: false,
+  );
+
+  /// Isian pelanggan yang bukan nama pihak.
+  static final _anonymousCustomer = RegExp(
+    r'^(umum|cash|tunai|general|walk\s*-?\s*in|guest|-+|\.+)$',
+    caseSensitive: false,
+  );
+
+  static String? findCustomer(List<String> lines) {
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final match = _customerLabel.firstMatch(line);
+      if (match == null || _promotion.hasMatch(line)) continue;
+      if (match.group(2)!.isEmpty &&
+          !_labelWithoutColon.hasMatch(match.group(1)!)) {
+        continue;
+      }
+      var value = match.group(3)!.trim();
+      // "Kepada Yth." dengan nama di baris berikutnya.
+      if (value.isEmpty &&
+          i + 1 < lines.length &&
+          !lines[i + 1].contains(':')) {
+        value = lines[i + 1];
+      }
+      value = value
+          .replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '')
+          .replaceAll(RegExp(r'^[\s:.\-]+|[\s:.\-,]+$'), '')
+          .trim();
+      if (_anonymousCustomer.hasMatch(value)) continue;
+      if (RegExp(r'[a-zA-Z]').allMatches(value).length < 3) continue;
+      return value.length > 60 ? value.substring(0, 60).trim() : value;
+    }
+    return null;
+  }
+
+  /// Label tujuan pembayaran di kwitansi.
+  static final _purposeLabel = RegExp(
+    r'^(?:untuk\s+pembayaran|guna\s+membayar|untuk\s+keperluan|untuk|'
+    r'keperluan|perihal|keterangan|uraian|deskripsi|description)'
+    r'\s*[:\-]\s*(.+)$',
+    caseSensitive: false,
+  );
+
+  static String? findPurpose(List<String> lines) {
+    for (final line in lines) {
+      final match = _purposeLabel.firstMatch(line);
+      if (match == null) continue;
+      final value = match.group(1)!.trim();
+      if (RegExp(r'[a-zA-Z]').allMatches(value).length < 3) continue;
+      final text = value[0].toUpperCase() + value.substring(1);
+      return text.length > 100 ? text.substring(0, 100).trim() : text;
     }
     return null;
   }

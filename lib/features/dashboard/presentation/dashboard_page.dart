@@ -13,6 +13,7 @@ import '../application/dashboard_controller.dart';
 import '../../company/domain/company.dart';
 import '../../company/presentation/company_form_page.dart';
 import '../../ledger/domain/ledger_repository.dart';
+import '../../notifications/application/approval_updates_controller.dart';
 import '../../payables/domain/payables_repository.dart';
 import '../../receivables/domain/receivables_repository.dart';
 import '../../transactions/domain/finance_transaction.dart';
@@ -39,6 +40,7 @@ class DashboardPage extends StatefulWidget {
     this.transactionsRepository,
     this.userName,
     this.reminders,
+    this.approvalUpdates,
   });
   final CompanyContext company;
   final LedgerRepository ledgerRepository;
@@ -53,6 +55,9 @@ class DashboardPage extends StatefulWidget {
 
   /// Opsional: penjadwal notifikasi jatuh tempo.
   final ReminderNotifier? reminders;
+
+  /// Opsional: kabar persetujuan transaksi untuk lonceng notifikasi.
+  final ApprovalUpdatesController? approvalUpdates;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -105,6 +110,7 @@ class _DashboardPageState extends State<DashboardPage> {
         error: _controller.loadError,
         onRetry: _controller.retry,
         pendingCount: pending.data ?? 0,
+        approvalUpdates: widget.approvalUpdates,
       ),
     ),
   );
@@ -122,7 +128,9 @@ class _DashboardView extends StatelessWidget {
     required this.error,
     required this.onRetry,
     this.pendingCount = 0,
+    this.approvalUpdates,
   });
+  final ApprovalUpdatesController? approvalUpdates;
   final CompanyContext company;
   final String? userName;
   final int pendingCount;
@@ -149,7 +157,9 @@ class _DashboardView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FadeSlideIn(child: _Header(company: company)),
+          FadeSlideIn(
+            child: _Header(company: company, updates: approvalUpdates),
+          ),
           const SizedBox(height: 20),
           FadeSlideIn(
             delay: _step(1),
@@ -580,8 +590,9 @@ class _RecentList extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.company});
+  const _Header({required this.company, this.updates});
   final CompanyContext company;
+  final ApprovalUpdatesController? updates;
   @override
   Widget build(BuildContext context) => Row(
     children: [
@@ -618,6 +629,16 @@ class _Header extends StatelessWidget {
           ],
         ),
       ),
+      if (updates case final updates?) ...[
+        ListenableBuilder(
+          listenable: updates,
+          builder: (context, _) => _NotificationBell(
+            unread: updates.unreadCount,
+            onTap: () => context.push('/notifications'),
+          ),
+        ),
+        const SizedBox(width: 10),
+      ],
       Bouncy(
         onTap: () => context.push('/settings'),
         child: Tooltip(
@@ -638,6 +659,67 @@ class _Header extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Lonceng kabar persetujuan dengan lencana jumlah yang belum dibaca.
+class _NotificationBell extends StatelessWidget {
+  const _NotificationBell({required this.unread, required this.onTap});
+  final int unread;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Bouncy(
+    onTap: onTap,
+    child: Tooltip(
+      message: unread == 0 ? 'Notifikasi' : '$unread notifikasi baru',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            key: const ValueKey('notification-bell'),
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: softShadow(),
+            ),
+            child: Icon(
+              unread == 0
+                  ? Icons.notifications_rounded
+                  : Icons.notifications_active_rounded,
+              size: 21,
+              color: AppColors.primary,
+            ),
+          ),
+          if (unread > 0)
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                key: const ValueKey('notification-badge'),
+                constraints: const BoxConstraints(minWidth: 19),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.pink,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Text(
+                  unread > 9 ? '9+' : '$unread',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }
 
