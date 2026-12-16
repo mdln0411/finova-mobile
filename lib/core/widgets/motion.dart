@@ -142,9 +142,18 @@ class CountUpRupiah extends StatelessWidget {
 /// (tanpa aset), jadi tajam di semua ukuran. [wave] membuat Novi
 /// melambaikan tangan sekali saat muncul.
 class FinovaMascot extends StatefulWidget {
-  const FinovaMascot({super.key, this.size = 56, this.wave = true});
+  const FinovaMascot({
+    super.key,
+    this.size = 56,
+    this.wave = true,
+    this.loop = false,
+  });
   final double size;
   final bool wave;
+
+  /// Melambai berulang (lambaian lalu jeda), mis. di onboarding. Animasi
+  /// berulang membuat `pumpAndSettle` tidak pernah selesai di test.
+  final bool loop;
 
   @override
   State<FinovaMascot> createState() => _FinovaMascotState();
@@ -152,9 +161,12 @@ class FinovaMascot extends StatefulWidget {
 
 class _FinovaMascotState extends State<FinovaMascot>
     with SingleTickerProviderStateMixin {
+  static const _waveDuration = Duration(milliseconds: 1400);
+  static const _loopDuration = Duration(milliseconds: 3600);
+
   late final _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: widget.loop ? _loopDuration : _waveDuration,
   );
 
   @override
@@ -163,10 +175,20 @@ class _FinovaMascotState extends State<FinovaMascot>
     if (_controller.isAnimating || _controller.isCompleted) return;
     if (!widget.wave || reduceMotion(context)) {
       _controller.value = 1;
+    } else if (widget.loop) {
+      _controller.repeat();
     } else {
       _controller.forward();
     }
   }
+
+  /// Progres lambaian 0..1; saat berulang, sisa putaran adalah jeda diam.
+  double get _progress => widget.loop
+      ? (_controller.value *
+                _loopDuration.inMilliseconds /
+                _waveDuration.inMilliseconds)
+            .clamp(0.0, 1.0)
+      : _controller.value;
 
   @override
   void dispose() {
@@ -182,7 +204,7 @@ class _FinovaMascotState extends State<FinovaMascot>
       animation: _controller,
       builder: (context, _) => CustomPaint(
         size: Size.square(widget.size),
-        painter: _MascotPainter(_controller.value),
+        painter: _MascotPainter(_progress),
       ),
     ),
   );

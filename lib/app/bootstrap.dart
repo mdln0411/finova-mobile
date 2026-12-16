@@ -6,6 +6,7 @@ import '../features/auth/application/auth_controller.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/auth/presentation/widgets/auth_layout.dart';
 import '../features/notifications/data/shared_prefs_notice_store.dart';
+import '../features/onboarding/data/onboarding_store.dart';
 import '../firebase_options.dart';
 import 'app.dart';
 import 'theme/app_theme.dart';
@@ -45,6 +46,7 @@ class _FinovaBootstrapState extends State<FinovaBootstrap> {
   /// Satu penjadwal untuk seumur aplikasi (hanya di aplikasi asli, bukan test).
   final _reminders = LocalReminderNotifier();
   final _notices = SharedPrefsNoticeStore();
+  final _onboarding = SharedPrefsOnboardingStore();
   late AuthController? _controller = widget.initialController;
   bool _loading = false;
 
@@ -80,6 +82,7 @@ class _FinovaBootstrapState extends State<FinovaBootstrap> {
           reminderNotifier: _reminders,
           approvalAlerts: _reminders,
           noticeStore: _notices,
+          onboardingStore: _onboarding,
         )
       : MaterialApp(
           title: 'Finova',

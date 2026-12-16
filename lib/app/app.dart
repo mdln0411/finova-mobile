@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/application/auth_controller.dart';
@@ -15,6 +15,8 @@ import '../features/ledger/domain/ledger_repository.dart';
 import '../features/receivables/domain/receivables_repository.dart';
 import '../features/payables/domain/payables_repository.dart';
 import '../features/cost_centers/domain/cost_center.dart';
+import '../features/onboarding/data/onboarding_store.dart';
+import '../features/onboarding/presentation/onboarding_page.dart';
 import '../core/notifications/due_reminders.dart';
 
 import 'routes/app_router.dart';
@@ -35,7 +37,12 @@ class FinovaApp extends StatefulWidget {
     this.reminderNotifier,
     this.approvalAlerts,
     this.noticeStore,
+    this.onboardingStore,
   });
+
+  /// Penanda onboarding sudah dilihat; null = onboarding tidak ditampilkan
+  /// (test lama tidak perlu melewatinya).
+  final OnboardingStore? onboardingStore;
   final AuthController authController;
   final CompanyRepository? companyRepository;
   final ChartOfAccountsRepository? chartRepository;
@@ -84,9 +91,20 @@ class _FinovaAppState extends State<FinovaApp> {
   );
   bool _signedIn = false;
 
+  /// null = belum diketahui; onboarding tidak ditampilkan sampai terbaca.
+  bool? _onboardingDone;
+
   @override
   void initState() {
     super.initState();
+    final onboarding = widget.onboardingStore;
+    if (onboarding == null) {
+      _onboardingDone = true;
+    } else {
+      onboarding.isDone().then((done) {
+        if (mounted) setState(() => _onboardingDone = done);
+      });
+    }
     _signedIn = widget.authController.user != null;
     widget.authController.addListener(_onAuthChanged);
     _company.addListener(_bindApprovalUpdates);
@@ -126,6 +144,36 @@ class _FinovaAppState extends State<FinovaApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: _router,
+      // Onboarding menumpuk di atas router agar halaman login di bawahnya
+      // sudah siap saat onboarding ditutup.
+      builder: (context, child) => ListenableBuilder(
+        listenable: widget.authController,
+        builder: (context, _) {
+          final show =
+              _onboardingDone == false &&
+              widget.authController.phase == AuthPhase.signedOut;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ?child,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 380),
+                child: show
+                    ? OnboardingPage(
+                        key: const ValueKey('onboarding'),
+                        onDone: _finishOnboarding,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
+
+  void _finishOnboarding() {
+    setState(() => _onboardingDone = true);
+    widget.onboardingStore?.markDone();
+  }
 }
