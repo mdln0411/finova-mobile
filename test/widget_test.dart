@@ -64,6 +64,14 @@ void main() {
       );
       await tester.tap(target);
       await tester.pumpAndSettle();
+      if (destination == AppDestination.settings) {
+        // Tombol keluar ada di bagian bawah halaman Pengaturan.
+        await tester.scrollUntilVisible(
+          find.text('Keluar dari akun'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       expect(
         find.text(
           destination == AppDestination.dashboard

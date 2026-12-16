@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -243,11 +246,33 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
 }
 
 class CompanyLogo extends StatelessWidget {
-  const CompanyLogo({super.key, this.svg, this.size = 40});
+  const CompanyLogo({super.key, this.svg, this.image, this.size = 40});
+
+  /// Logo perusahaan: foto diutamakan, lalu SVG, lalu ikon bawaan.
+  CompanyLogo.of(Company company, {Key? key, double size = 40})
+    : this(
+        key: key,
+        svg: company.logoSvg,
+        image: company.logoImage,
+        size: size,
+      );
 
   /// Teks SVG yang sudah divalidasi; ditampilkan hanya lewat flutter_svg.
   final String? svg;
+
+  /// Foto logo dalam base64.
+  final String? image;
   final double size;
+
+  static Uint8List? _decode(String? data) {
+    if (data == null) return null;
+    try {
+      return base64Decode(data);
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
@@ -268,13 +293,20 @@ class CompanyLogo extends StatelessWidget {
         child: SizedBox(
           width: size,
           height: size,
-          child: svg == null
-              ? fallback
-              : SvgPicture.string(
-                  svg!,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stack) => fallback,
-                ),
+          child: switch ((_decode(image), svg)) {
+            (final Uint8List bytes, _) => Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (context, error, stack) => fallback,
+            ),
+            (_, final String svg) => SvgPicture.string(
+              svg,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stack) => fallback,
+            ),
+            _ => fallback,
+          },
         ),
       ),
     );

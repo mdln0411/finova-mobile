@@ -61,6 +61,9 @@ class FirebaseCompanyRepository implements CompanyRepository {
     final date = company?['bookkeepingStartDate'];
     final creator = company?['createdBy'];
     final logo = company?['logoSvg'];
+    final image = company?['logoImage'];
+    String text(String key) =>
+        company?[key] is String ? company![key] as String : '';
     if (company == null ||
         member == null ||
         company['status'] != 'active' ||
@@ -90,6 +93,12 @@ class FirebaseCompanyRepository implements CompanyRepository {
         logoSvg: logo is String && CompanyValidators.logoSvg(logo) == null
             ? logo
             : null,
+        logoImage: image is String && CompanyValidators.logoImage(image) == null
+            ? image
+            : null,
+        address: text('address'),
+        phoneNumber: text('phoneNumber'),
+        email: text('email'),
       ),
       role: role == 'manager' ? CompanyRole.manager : CompanyRole.finance,
     );
@@ -261,6 +270,39 @@ class FirebaseCompanyRepository implements CompanyRepository {
         }
         await _store.collection('companies').doc(companyId).update({
           'logoSvg': logoSvg,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+  @override
+  Future<void> updateLogoImage(String companyId, String? base64Image) =>
+      _guard(() async {
+        final error = CompanyValidators.logoImage(base64Image);
+        if (error != null) throw CompanyFailure(error);
+        if (_auth.currentUser == null) {
+          throw const CompanyFailure('Sesi berakhir. Silakan masuk kembali.');
+        }
+        await _store.collection('companies').doc(companyId).update({
+          'logoImage': base64Image,
+          // Foto baru menggantikan logo SVG lama agar tidak membingungkan.
+          if (base64Image != null) 'logoSvg': null,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+  @override
+  Future<void> updateProfile(String companyId, CompanyProfileUpdate update) =>
+      _guard(() async {
+        final error = update.validate();
+        if (error != null) throw CompanyFailure(error);
+        if (_auth.currentUser == null) {
+          throw const CompanyFailure('Sesi berakhir. Silakan masuk kembali.');
+        }
+        await _store.collection('companies').doc(companyId).update({
+          'name': update.name.trim(),
+          'address': update.address.trim(),
+          'phoneNumber': AuthValidators.normalizePhone(update.phoneNumber),
+          'email': update.email.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });

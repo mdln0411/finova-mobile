@@ -3,12 +3,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/routes/app_destinations.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/list_section.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
-import '../../../core/widgets/squircle_icon_badge.dart';
+import '../../company/domain/company.dart';
+import '../../company/presentation/company_form_page.dart';
 
+/// Menu: profil perusahaan di paling atas, lalu semua fitur satu per baris.
 class MenuPage extends StatelessWidget {
-  const MenuPage({super.key});
+  const MenuPage({super.key, this.company});
+
+  /// Null sesaat ketika data perusahaan belum siap.
+  final CompanyContext? company;
 
   static const _colors = [
     AppColors.primary,
@@ -21,9 +27,35 @@ class MenuPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final destinations = AppDestination.values;
+    final current = company;
+    final isManager = current?.role == CompanyRole.manager;
+    final items = <Widget>[
+      if (current != null)
+        _CompanyCard(
+          key: const ValueKey('menu-company-profile'),
+          company: current,
+        ),
+      if (isManager)
+        NavCard(
+          key: const ValueKey('menu-invite-finance'),
+          icon: Icons.group_add_rounded,
+          color: AppColors.mint,
+          title: 'Undang tim Finance',
+          subtitle: 'Ajak rekan mencatat transaksi bersama Anda.',
+          onTap: () => context.push('/company/invitations'),
+        ),
+      for (final (i, destination) in AppDestination.values.indexed)
+        NavCard(
+          key: ValueKey('menu-${destination.name}'),
+          icon: destination.icon,
+          color: _colors[i % _colors.length],
+          title: destination.label,
+          subtitle: destination.description,
+          onTap: () => context.push(destination.path),
+        ),
+    ];
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       children: [
         const PageHeader(
           title: 'Ruang kerja Anda',
@@ -31,34 +63,10 @@ class MenuPage extends StatelessWidget {
           icon: Icons.grid_view_rounded,
         ),
         const SizedBox(height: 20),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            // Dua kolom di HP; satu kolom bila teks diperbesar.
-            final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-            final columns = large ? 1 : 2;
-            const gap = 12.0;
-            final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final (i, destination) in destinations.indexed)
-                  SizedBox(
-                    width: width,
-                    child: FadeSlideIn(
-                      delay: staggerDelay(i),
-                      child: _MenuTile(
-                        key: ValueKey('menu-${destination.name}'),
-                        destination: destination,
-                        color: _colors[i % _colors.length],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+        for (final (i, item) in items.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          FadeSlideIn(delay: staggerDelay(i), child: item),
+        ],
         const SizedBox(height: 24),
         const Center(
           child: Text(
@@ -71,46 +79,82 @@ class MenuPage extends StatelessWidget {
   }
 }
 
-class _MenuTile extends StatelessWidget {
-  const _MenuTile({super.key, required this.destination, required this.color});
-  final AppDestination destination;
-  final Color color;
+/// Kartu profil perusahaan: logo, nama, jenis usaha, dan peran.
+class _CompanyCard extends StatelessWidget {
+  const _CompanyCard({super.key, required this.company});
+  final CompanyContext company;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    child: Bouncy(
-      onTap: () => context.push(destination.path),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 140),
-        padding: const EdgeInsets.all(16),
+    label: 'Profil perusahaan',
+    child: Material(
+      color: Colors.transparent,
+      child: Ink(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.soft(color, .18)),
-          boxShadow: softShadow(color),
+          gradient: AppColors.heroGradient,
+          borderRadius: BorderRadius.circular(listCardRadius),
+          boxShadow: softShadow(),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SquircleIconBadge(icon: destination.icon, bgColor: color, size: 42),
-            const SizedBox(height: 12),
-            Text(
-              destination.label,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(listCardRadius),
+          onTap: () => context.push('/company/profile'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: CompanyLogo.of(company.company, size: 56),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        company.company.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${company.company.businessType} · '
+                        '${company.role.label}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Lihat profil perusahaan',
+                        style: TextStyle(
+                          color: Color(0xFFFFE27A),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              destination.description,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.muted,
-                fontSize: 11,
-                height: 1.4,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     ),

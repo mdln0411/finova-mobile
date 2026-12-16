@@ -24,6 +24,7 @@ import '../../features/company/domain/company.dart';
 import '../../features/company/presentation/company_onboarding_page.dart';
 import '../../features/company/presentation/company_form_page.dart';
 import '../../features/company/presentation/company_invitations_page.dart';
+import '../../features/company/presentation/company_profile_page.dart';
 import '../../features/chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../../features/chart_of_accounts/data/firebase_chart_of_accounts_repository.dart';
 import '../../features/chart_of_accounts/presentation/chart_of_accounts_page.dart';
@@ -234,7 +235,28 @@ GoRouter createAppRouter({
               ),
             ),
           ),
-          GoRoute(path: '/menu', builder: (context, state) => const MenuPage()),
+          GoRoute(
+            path: '/menu',
+            builder: (context, state) => ListenableBuilder(
+              listenable: company,
+              builder: (context, _) => MenuPage(company: company.context),
+            ),
+          ),
+          GoRoute(
+            path: '/company/profile',
+            builder: (context, state) => ListenableBuilder(
+              listenable: company,
+              builder: (context, _) {
+                final current = company.context;
+                if (current == null) return const SizedBox.shrink();
+                return CompanyProfilePage(
+                  key: ValueKey('profile:${current.company.id}'),
+                  company: current,
+                  controller: company,
+                );
+              },
+            ),
+          ),
           GoRoute(
             path: '/receivables',
             builder: (context, state) => companyScoped(

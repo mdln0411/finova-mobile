@@ -312,7 +312,12 @@ void main() {
       expect(find.text('Menunggu'), findsWidgets);
       expect(find.text('Edit'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Disetujui'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('tx-status-filter')),
+          matching: find.text('Disetujui'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(
         find.text('Tidak ada transaksi dengan status ini.'),
@@ -362,8 +367,14 @@ void main() {
     expect(find.text('Sudah'), findsNothing);
     expect(find.text('2 transaksi menunggu'), findsOneWidget);
     await tester.tap(find.text('Setujui').first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
     expect(find.text('1 transaksi menunggu'), findsOneWidget);
+    // Notifikasi melayang setelah disetujui.
+    expect(find.text('Transaksi disetujui'), findsOneWidget);
+    expect(find.textContaining('sudah masuk saldo'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tolak').first);
     await tester.pumpAndSettle();
@@ -378,6 +389,7 @@ void main() {
       findsOneWidget,
     );
     expect(repo.calls.last, 'reject:p2:Nota tidak ada');
+    expect(find.text('Transaksi ditolak'), findsOneWidget);
   });
 
   testWidgets('Approval Finance: melihat pending tanpa tombol keputusan', (

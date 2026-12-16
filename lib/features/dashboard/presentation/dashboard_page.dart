@@ -18,10 +18,11 @@ import '../../receivables/domain/receivables_repository.dart';
 import '../../transactions/domain/finance_transaction.dart';
 import '../../transactions/domain/transactions_repository.dart';
 import '../domain/dashboard_snapshot.dart';
+import 'insight_page.dart';
 import 'widgets/activity_chart.dart';
+import 'widgets/finance_donut.dart';
 import 'widgets/dashboard_panel.dart';
 import 'widgets/recent_transaction_tile.dart';
-import 'widgets/summary_card.dart';
 import '../../../core/widgets/squircle_icon_badge.dart';
 import '../../../core/constants/app_icons.dart';
 
@@ -170,7 +171,17 @@ class _DashboardView extends StatelessWidget {
           const SizedBox(height: 18),
           FadeSlideIn(
             delay: _step(2),
-            child: _BalanceCard(snapshot: s, loading: loading),
+            child: _BalanceCard(
+              snapshot: s,
+              loading: loading,
+              onTap: s == null
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => InsightPage(snapshot: s),
+                      ),
+                    ),
+            ),
           ),
           if (pendingCount > 0) ...[
             const SizedBox(height: 14),
@@ -210,77 +221,64 @@ class _DashboardView extends StatelessWidget {
           const SizedBox(height: 26),
           FadeSlideIn(
             delay: _step(3),
-            child: const _SectionTitle(emoji: '✨', title: 'Ringkasan keuangan'),
+            child: const _SectionTitle('Ringkasan keuangan'),
           ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 620
-                  ? 4
-                  : (constraints.maxWidth < 280 || narrow ? 1 : 2);
-              final width =
-                  (constraints.maxWidth - (columns - 1) * 12) / columns;
-              final cards = [
-                SummaryCard(
+          FadeSlideIn(
+            delay: _step(4),
+            child: FinanceDonut(
+              key: const ValueKey('finance-donut'),
+              loading: loading,
+              centerTitle: 'Ringkasan',
+              centerSubtitle: s?.period ?? '—',
+              slices: [
+                DonutSlice(
                   label: 'Pemasukan',
-                  amount: s?.income,
-                  loading: loading,
-                  caption: _caption(s?.period ?? ''),
+                  amount: s?.income ?? 0,
+                  color: AppColors.mint,
                   icon: AppIcons.income,
-                  accent: AppColors.mint,
+                  onTap: () => context.go('/transactions'),
+                  caption: _caption('Masuk ${s?.period ?? ''}'),
                 ),
-                SummaryCard(
+                DonutSlice(
                   label: 'Pengeluaran',
-                  amount: s?.expense,
-                  loading: loading,
-                  caption: _caption(s?.period ?? ''),
+                  amount: s?.expense ?? 0,
+                  color: AppColors.pink,
                   icon: AppIcons.expense,
-                  accent: AppColors.pink,
+                  onTap: () => context.go('/transactions'),
+                  caption: _caption('Keluar ${s?.period ?? ''}'),
                 ),
-                SummaryCard(
+                DonutSlice(
                   label: 'Piutang',
-                  amount: s?.receivables,
-                  loading: loading,
+                  amount: s?.receivables ?? 0,
+                  color: AppColors.purple,
+                  icon: AppIcons.receivable,
                   caption: _caption(
                     s == null || s.receivableCount == 0
                         ? 'Semua tagihan lunas'
                         : '${s.receivableCount} tagihan belum lunas',
                   ),
-                  icon: AppIcons.receivable,
-                  accent: AppColors.purple,
                   onTap: () => context.push('/receivables'),
                 ),
-                SummaryCard(
+                DonutSlice(
                   label: 'Utang',
-                  amount: s?.payables,
-                  loading: loading,
+                  amount: s?.payables ?? 0,
+                  color: AppColors.orange,
+                  icon: AppIcons.payable,
                   caption: _caption(
                     s == null || s.payableCount == 0
                         ? 'Semua utang lunas'
                         : '${s.payableCount} utang belum lunas',
                   ),
-                  icon: AppIcons.payable,
-                  accent: AppColors.orange,
                   onTap: () => context.push('/payables'),
                 ),
-              ];
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final (i, card) in cards.indexed)
-                    SizedBox(
-                      width: width,
-                      child: FadeSlideIn(delay: _step(4 + i), child: card),
-                    ),
-                ],
-              );
-            },
+              ],
+            ),
           ),
           const SizedBox(height: 26),
           FadeSlideIn(
             delay: _step(8),
-            child: const _SectionTitle(emoji: '🚀', title: 'Akses cepat'),
+            child: const _SectionTitle('Akses cepat'),
           ),
           const SizedBox(height: 12),
           FadeSlideIn(
@@ -291,7 +289,7 @@ class _DashboardView extends StatelessWidget {
           FadeSlideIn(
             delay: _step(10),
             child: SectionHeading(
-              title: '📊 Aktivitas keuangan',
+              title: 'Aktivitas keuangan',
               action: 'Laporan',
               onTap: () => context.push('/reports'),
             ),
@@ -494,13 +492,12 @@ class _PendingNotice extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.emoji, required this.title});
-  final String emoji;
+  const _SectionTitle(this.title);
   final String title;
 
   @override
   Widget build(BuildContext context) => Text(
-    '$emoji  $title',
+    title,
     style: Theme.of(context).textTheme.titleMedium
         ?.copyWith(fontWeight: FontWeight.w800),
   );
@@ -593,7 +590,7 @@ class _Header extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           boxShadow: softShadow(),
         ),
-        child: CompanyLogo(svg: company.company.logoSvg, size: 42),
+        child: CompanyLogo.of(company.company, size: 42),
       ),
       const SizedBox(width: 12),
       Expanded(
@@ -757,9 +754,16 @@ class _Pill extends StatelessWidget {
 }
 
 class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.snapshot, required this.loading});
+  const _BalanceCard({
+    required this.snapshot,
+    required this.loading,
+    this.onTap,
+  });
   final DashboardSnapshot? snapshot;
   final bool loading;
+
+  /// Membuka halaman insight.
+  final VoidCallback? onTap;
 
   static const _radius = 30.0;
 
@@ -780,7 +784,7 @@ class _BalanceCard extends StatelessWidget {
       fontWeight: FontWeight.w900,
       letterSpacing: -1,
     );
-    return Container(
+    final card = Container(
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_radius),
@@ -899,24 +903,44 @@ class _BalanceCard extends StatelessWidget {
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 56),
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                  const SizedBox(height: 16),
+                  if (s != null)
+                    _NetFlowRow(period: s.period, net: s.income - s.expense),
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const ValueKey('balance-insight'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        _FlowChip(
-                          icon: AppIcons.income,
-                          color: AppColors.mint,
-                          label: 'Masuk bulan ini',
-                          amount: s?.income,
+                        Icon(
+                          Icons.insights_rounded,
+                          size: 18,
+                          color: AppColors.primaryDeep,
                         ),
-                        _FlowChip(
-                          icon: AppIcons.expense,
-                          color: AppColors.pink,
-                          label: 'Keluar bulan ini',
-                          amount: s?.expense,
+                        SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Lihat insight keuangan',
+                            style: TextStyle(
+                              color: AppColors.primaryDeep,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppColors.primaryDeep,
                         ),
                       ],
                     ),
@@ -927,6 +951,10 @@ class _BalanceCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return Semantics(
+      button: onTap != null,
+      child: Bouncy(onTap: onTap, child: card),
     );
   }
 }
@@ -958,58 +986,47 @@ class _Sparkle extends StatelessWidget {
   );
 }
 
-class _FlowChip extends StatelessWidget {
-  const _FlowChip({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.amount,
-  });
-  final IconData icon;
-  final Color color;
-  final String label;
-  final int? amount;
+/// Satu baris arus kas bersih bulan berjalan (pemasukan − pengeluaran).
+class _NetFlowRow extends StatelessWidget {
+  const _NetFlowRow({required this.period, required this.net});
+  final String period;
+  final int net;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: .22)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) {
+    final up = net >= 0;
+    return Row(
       children: [
-        SquircleIconBadge(
-          icon: icon,
-          bgColor: color,
-          size: 24,
-          showShadow: false,
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: up ? AppColors.mint : AppColors.pink,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+            size: 16,
+            color: Colors.white,
+          ),
         ),
         const SizedBox(width: 8),
         Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 10),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                amount == null ? '—' : formatRupiah(amount!),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: 'Arus kas bersih $period  '),
+                TextSpan(
+                  text: up ? '+${formatRupiah(net)}' : formatRupiah(net),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
-              ),
-            ],
+              ],
+            ),
+            style: const TextStyle(color: Colors.white, fontSize: 12),
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _QuickActions extends StatelessWidget {

@@ -8,6 +8,7 @@ import 'package:finova/features/transactions/domain/finance_transaction.dart';
 import 'package:finova/app/theme/app_theme.dart';
 import 'package:finova/features/company/domain/company.dart';
 import 'package:finova/features/dashboard/presentation/dashboard_page.dart';
+import 'package:finova/features/dashboard/presentation/widgets/finance_donut.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -353,6 +354,94 @@ void main() {
       await pump(tester, failing, CompanyRole.manager);
       expect(find.textContaining('menunggu persetujuan'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Lingkaran ringkasan keuangan', () {
+    Future<List<String>> pumpDonut(WidgetTester tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FinanceDonut(
+                centerTitle: 'Ringkasan',
+                centerSubtitle: 'Desember 2026',
+                slices: [
+                  const DonutSlice(
+                    label: 'Pemasukan',
+                    amount: 600000,
+                    color: Colors.green,
+                    caption: 'Masuk',
+                  ),
+                  const DonutSlice(
+                    label: 'Pengeluaran',
+                    amount: 200000,
+                    color: Colors.pink,
+                    caption: 'Keluar',
+                  ),
+                  DonutSlice(
+                    label: 'Piutang',
+                    amount: 150000,
+                    color: Colors.purple,
+                    caption: '1 tagihan',
+                    onTap: () => opened.add('piutang'),
+                  ),
+                  const DonutSlice(
+                    label: 'Utang',
+                    amount: 50000,
+                    color: Colors.orange,
+                    caption: '1 utang',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return opened;
+    }
+
+    testWidgets('ketuk legenda menyorot potongan dan membuka detail', (
+      tester,
+    ) async {
+      final opened = await pumpDonut(tester);
+      expect(find.text('Desember 2026'), findsOneWidget);
+      expect(find.text('60%'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('donut-Piutang')));
+      await tester.pumpAndSettle();
+      // Tengah lingkaran menampilkan pos terpilih dan porsinya.
+      expect(find.text('15% dari total'), findsOneWidget);
+      expect(find.text('Rp 150.000'), findsNWidgets(2));
+      await tester.tap(find.text('Lihat detail piutang'));
+      expect(opened, ['piutang']);
+
+      // Ketuk lagi untuk kembali ke ringkasan.
+      await tester.tap(find.byKey(const ValueKey('donut-Piutang')));
+      await tester.pumpAndSettle();
+      expect(find.text('Desember 2026'), findsOneWidget);
+      expect(find.text('Lihat detail piutang'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ketuk potongan pada lingkaran memilih pos tersebut', (
+      tester,
+    ) async {
+      await pumpDonut(tester);
+      final circle = find.byKey(const ValueKey('donut-circle'));
+      final box = tester.getRect(circle);
+      // Pemasukan (60%) dimulai dari jam 12 searah jarum jam: titik di
+      // kanan lingkaran (jam 3) termasuk potongan pemasukan.
+      await tester.tapAt(Offset(box.right - 30, box.center.dy));
+      await tester.pumpAndSettle();
+      expect(find.text('60% dari total'), findsOneWidget);
+      // Ketuk tengah lingkaran: kembali ke ringkasan.
+      await tester.tapAt(box.center);
+      await tester.pumpAndSettle();
+      expect(find.text('Desember 2026'), findsOneWidget);
     });
   });
 }

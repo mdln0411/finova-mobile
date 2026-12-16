@@ -147,6 +147,34 @@ class CompanyController extends ChangeNotifier {
     return _action(() => _repository.updateLogo(current!.company.id, logoSvg));
   }
 
+  Future<bool> updateLogoImage(String? base64Image) async {
+    final current = context;
+    if (current?.role != CompanyRole.manager) return false;
+    final error = CompanyValidators.logoImage(base64Image);
+    if (error != null) {
+      message = error;
+      _emit();
+      return false;
+    }
+    return _action(
+      () => _repository.updateLogoImage(current!.company.id, base64Image),
+    );
+  }
+
+  Future<bool> updateProfile(CompanyProfileUpdate update) async {
+    final current = context;
+    if (current?.role != CompanyRole.manager) return false;
+    final error = update.validate();
+    if (error != null) {
+      message = error;
+      _emit();
+      return false;
+    }
+    return _action(
+      () => _repository.updateProfile(current!.company.id, update),
+    );
+  }
+
   Future<bool> loadInvitations() => _action(() async {
     final uid = _uid;
     final generation = _generation;

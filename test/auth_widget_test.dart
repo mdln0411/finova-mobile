@@ -101,6 +101,11 @@ void main() {
       await tapVisible(tester, find.byTooltip('Pengaturan'));
       await tester.pumpAndSettle();
       expect(find.text(testUser.email), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Keluar dari akun'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tapVisible(tester, find.text('Keluar dari akun'));
       await tester.pumpAndSettle();
       expect(find.text('Selamat datang kembali.'), findsOneWidget);

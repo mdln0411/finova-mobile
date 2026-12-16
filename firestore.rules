@@ -82,6 +82,22 @@ service cloud.firestore {
         && !svg.lower().matches('(?s).*[[:space:]/]on[a-z]+[[:space:]]*=.*'));
     }
 
+    // Foto logo base64 (JPG/PNG/WebP), maksimal ±220 KB.
+    function validLogoImage(image) {
+      return image == null || (image is string
+        && image.size() >= 1 && image.size() <= 300000);
+    }
+
+    // Nama dan kontak perusahaan; dipakai saat dibuat maupun diedit Manager.
+    function validCompanyContact(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 100
+        && d.name.matches('.*[^[:space:]].*[^[:space:]].*')
+        && d.address is string && d.address.size() <= 500
+        && d.phoneNumber is string && (d.phoneNumber == '' || d.phoneNumber.matches('^[+]?[0-9]{7,15}$'))
+        && d.email is string && d.email.size() <= 320
+        && (d.email == '' || d.email.matches('^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'));
+    }
+
     function validCompany() {
       let d = request.resource.data;
       return d.keys().hasAll(['name', 'businessType', 'bookkeepingStartDate',
@@ -125,12 +141,16 @@ service cloud.firestore {
     match /companies/{companyId} {
       allow get: if activeMember(companyId) && resource.data.status == 'active';
       allow list, delete: if false;
-      // Hanya Manager aktif yang dapat mengganti/menghapus logo; field lain tetap.
+      // Hanya Manager aktif yang dapat mengubah logo, foto, nama, dan kontak.
+      // Jenis usaha, awal pembukuan, mata uang, dan pembuat tetap.
       allow update: if manager(companyId)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['logoSvg', 'updatedAt'])
+          .hasOnly(['logoSvg', 'logoImage', 'name', 'address', 'phoneNumber',
+            'email', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
-        && validLogoSvg(request.resource.data.get('logoSvg', null));
+        && validLogoSvg(request.resource.data.get('logoSvg', null))
+        && validLogoImage(request.resource.data.get('logoImage', null))
+        && validCompanyContact(request.resource.data);
       // ID creator deterministik; seluruh bootstrap harus dalam commit yang sama.
       allow create: if profileReady() && companyId == request.auth.uid
         && !exists(/databases/$(database)/documents/company_access/$(request.auth.uid))

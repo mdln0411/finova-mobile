@@ -331,8 +331,34 @@ test('Logo SVG: hanya Manager yang dapat mengganti; script, on*, dan >50 KB dito
     `<svg>${'a'.repeat(51200)}</svg>`]) {
     await assertFails(updateDoc(ref(db('manager')), logo(bad)));
   }
-  await assertFails(updateDoc(ref(db('manager')), { ...logo(svgLogo), name: 'Diubah' }));
+  // Jenis usaha, awal pembukuan, mata uang, dan status tetap tidak bisa diubah.
+  await assertFails(updateDoc(ref(db('manager')), { ...logo(svgLogo), businessType: 'Dagang' }));
+  await assertFails(updateDoc(ref(db('manager')), { ...logo(svgLogo), currency: 'USD' }));
   await assertFails(updateDoc(ref(db('manager')), { logoSvg: svgLogo }));
+});
+
+test('Profil perusahaan: Manager mengubah foto, nama, dan kontak dengan validasi', async () => {
+  await seedInvitation(); await assertSucceeds(accept(db('finance')));
+  const ref = (store) => doc(store, 'companies', 'manager');
+  const at = { updatedAt: serverTimestamp() };
+  // Foto logo base64.
+  await assertSucceeds(updateDoc(ref(db('manager')), { logoImage: '/9j/4AAQSkZJRg==', logoSvg: null, ...at }));
+  await assertSucceeds(updateDoc(ref(db('manager')), { logoImage: null, ...at }));
+  await assertFails(updateDoc(ref(db('manager')), { logoImage: '', ...at }));
+  await assertFails(updateDoc(ref(db('manager')), { logoImage: 'a'.repeat(300001), ...at }));
+  await assertFails(updateDoc(ref(db('manager')), { logoImage: 123, ...at }));
+  await assertFails(updateDoc(ref(db('finance')), { logoImage: '/9j/4AAQ', ...at }));
+  // Nama dan kontak.
+  const profile = { name: 'PT Maju Bersama', address: 'Jl. Dr. Mansyur No. 9, Medan',
+    phoneNumber: '+6281234567890', email: 'admin@maju.co.id', ...at };
+  await assertSucceeds(updateDoc(ref(db('manager')), profile));
+  await assertSucceeds(updateDoc(ref(db('manager')), { ...profile, address: '', phoneNumber: '', email: '' }));
+  await assertFails(updateDoc(ref(db('finance')), profile));
+  for (const bad of [{ name: 'A' }, { name: 'a'.repeat(101) }, { address: 'a'.repeat(501) },
+    { phoneNumber: '08-12' }, { email: 'bukan email' }, { name: 5 }]) {
+    await assertFails(updateDoc(ref(db('manager')), { ...profile, ...bad }));
+  }
+  await assertFails(updateDoc(ref(db('manager')), { ...profile, bookkeepingStartDate: serverTimestamp() }));
 });
 
 // F1: offboarding member melalui status, bukan hapus dokumen.

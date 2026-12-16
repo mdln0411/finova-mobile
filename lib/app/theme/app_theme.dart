@@ -74,12 +74,46 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         iconColor: AppColors.primary,
       ),
+      // Chip solid dan berkontras tinggi agar jelas terbaca di layar terang.
       chipTheme: base.chipTheme.copyWith(
-        shape: const StadiumBorder(),
-        side: BorderSide.none,
-        backgroundColor: AppColors.surface,
-        selectedColor: AppColors.soft(AppColors.primary, .18),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: const BorderSide(color: Color(0xFFC5CBE8), width: 1.5),
+        backgroundColor: Colors.white,
+        selectedColor: AppColors.primary,
+        checkmarkColor: Colors.white,
+        labelStyle: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : AppColors.text,
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontWeight: FontWeight.w800),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.primary
+                : Colors.white,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : AppColors.text,
+          ),
+          iconColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : AppColors.text,
+          ),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFFC5CBE8), width: 1.5),
+          ),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -149,8 +183,9 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: pill,
-          side: const BorderSide(color: AppColors.border, width: 1.4),
+          side: const BorderSide(color: Color(0xFFC5CBE8), width: 1.5),
           backgroundColor: Colors.white,
+          foregroundColor: AppColors.primaryDeep,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),

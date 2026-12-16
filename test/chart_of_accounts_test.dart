@@ -10,6 +10,7 @@ import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accoun
 import 'package:finova/features/chart_of_accounts/presentation/chart_of_accounts_page.dart';
 import 'package:finova/features/company/domain/company.dart';
 import 'package:flutter/material.dart';
+import 'package:finova/core/widgets/filter_pills.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth_repository.dart';
@@ -228,11 +229,19 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(repo.initializeCalls, 1);
-      final filter = find.widgetWithText(ChoiceChip, 'Pendapatan');
+      final filter = find.descendant(
+        of: find.byType(FilterPills<AccountType?>),
+        matching: find.text('Pendapatan'),
+      );
       await tester.ensureVisible(filter);
       await tester.tap(filter);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Penjualan barang'), 200);
+      // Halaman kini punya dua Scrollable (daftar + filter geser).
+      await tester.scrollUntilVisible(
+        find.text('Penjualan barang'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Penjualan barang'), findsOneWidget);
       expect(find.text('Beban gaji'), findsNothing);
     },

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/utils/rupiah.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/status_toast.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
@@ -89,7 +91,32 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       context: context,
       builder: (_) => const _RejectDialog(),
     );
-    if (reason != null) await _controller.reject(tx, reason);
+    if (reason == null) return;
+    final ok = await _controller.reject(tx, reason);
+    if (ok && mounted) {
+      showStatusToast(
+        context,
+        success: false,
+        title: 'Transaksi ditolak',
+        message: '${_summary(tx)} dikembalikan ke pembuatnya.',
+      );
+    }
+  }
+
+  Future<void> _approve(FinanceTransaction tx) async {
+    final ok = await _controller.approve(tx);
+    if (ok && mounted) {
+      showStatusToast(
+        context,
+        title: 'Transaksi disetujui',
+        message: '${_summary(tx)} sudah masuk saldo dan laporan.',
+      );
+    }
+  }
+
+  String _summary(FinanceTransaction tx) {
+    final sign = tx.type == TransactionType.income ? '+' : '-';
+    return '"${tx.description}" ($sign${formatRupiah(tx.amount)})';
   }
 
   @override
@@ -112,8 +139,6 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           const SizedBox(height: 20),
           if (controller.actionError != null)
             AuthMessage(message: controller.actionError!),
-          if (controller.notice != null)
-            AuthMessage(message: controller.notice!, isError: false),
           if (controller.loading)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -157,7 +182,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                             FilledButton.icon(
                               onPressed: controller.busy
                                   ? null
-                                  : () => controller.approve(tx),
+                                  : () => _approve(tx),
                               icon: const Icon(Icons.check_rounded, size: 18),
                               label: const Text('Setujui'),
                             ),

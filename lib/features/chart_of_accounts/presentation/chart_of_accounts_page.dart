@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/filter_pills.dart';
 import '../../../core/widgets/finova_card.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
@@ -89,21 +90,13 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             ),
           ),
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('Semua'),
-                selected: controller.filter == null,
-                onSelected: (_) => controller.setFilter(null),
-              ),
+          FilterPills<AccountType?>(
+            selected: controller.filter,
+            onSelected: controller.setFilter,
+            options: [
+              const FilterOption(null, 'Semua'),
               for (final type in AccountType.values)
-                ChoiceChip(
-                  label: Text(type.label),
-                  selected: controller.filter == type,
-                  onSelected: (_) => controller.setFilter(type),
-                ),
+                FilterOption(type, type.label),
             ],
           ),
           const SizedBox(height: 20),

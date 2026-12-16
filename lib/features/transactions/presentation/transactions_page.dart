@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/filter_pills.dart';
 import '../../../core/widgets/bill_widgets.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
@@ -171,21 +172,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
             AuthMessage(message: _accounts.loadError!),
           ],
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('Semua'),
-                selected: controller.filter == null,
-                onSelected: (_) => controller.setFilter(null),
-              ),
+          FilterPills<TransactionStatus?>(
+            key: const ValueKey('tx-status-filter'),
+            selected: controller.filter,
+            onSelected: controller.setFilter,
+            options: [
+              const FilterOption(null, 'Semua'),
               for (final status in TransactionStatus.values)
-                ChoiceChip(
-                  label: Text(status.label),
-                  selected: controller.filter == status,
-                  onSelected: (_) => controller.setFilter(status),
-                ),
+                FilterOption(status, status.label),
             ],
           ),
           const SizedBox(height: 20),
