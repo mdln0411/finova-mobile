@@ -11,6 +11,7 @@ import '../../../core/widgets/motion.dart';
 import '../../ai_assist/application/transaction_ai_assist.dart';
 import '../../ai_assist/data/receipt_text_reader.dart';
 import '../../ai_assist/domain/category_classifier.dart';
+import '../../ai_assist/domain/receipt_direction.dart';
 import '../../ai_assist/domain/receipt_parser.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
@@ -32,8 +33,12 @@ class TransactionFormPage extends StatefulWidget {
     this.costCenters = const [],
     this.existing,
     this.textReader,
+    this.companyName = '',
   });
   final TransactionsController controller;
+
+  /// Nama perusahaan, untuk menebak jenis transaksi dari penerbit struk.
+  final String companyName;
   final List<ChartAccount> accounts;
   final DateTime bookkeepingStartDate;
   final List<CostCenter> costCenters;
@@ -96,6 +101,13 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   /// Tanggal sudah dipilih manual: OCR tidak boleh menimpanya.
   bool _dateTouched = false;
+
+  /// Jenis transaksi sudah dipilih manual (atau transaksi lama diedit):
+  /// AI hanya memberi peringatan, tidak mengganti jenisnya.
+  late bool _typeTouched = widget.existing != null;
+
+  /// Tebakan jenis transaksi dari struk terakhir.
+  ReceiptDirection? _direction;
 
   /// Kategori hanya diisi otomatis bila AI cukup yakin; di bawah ini
   /// pengguna cukup melihat chip saran.
@@ -213,6 +225,17 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       final filled = <String>[];
       setState(() {
         _ocrText = parsed.classifiableText;
+        _direction = _isReceivablePayment
+            ? null
+            : ReceiptDirection.detect(parsed, companyName: widget.companyName);
+        final direction = _direction;
+        if (direction != null && direction.type != _type && !_typeTouched) {
+          // Sebelum mengisi field lain, agar keterangan, pihak transaksi,
+          // dan kategori langsung disusun untuk jenis yang benar.
+          _type = direction.type;
+          _category = null;
+          filled.add('jenis (${direction.type.label})');
+        }
         final amount = parsed.amount;
         if (amount != null &&
             amount <= TransactionLimits.maxAmount &&
@@ -233,10 +256,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           filled.add('pihak transaksi');
         }
         if (_fillCategory()) filled.add('kategori');
-        _aiNotice = filled.isEmpty
-            ? 'Struk terbaca, tetapi tidak ada data yang bisa diisi otomatis.'
-            : 'AI mengisi ${filled.join(', ')} dari struk. '
-                  'Periksa kembali sebelum mengajukan.';
+        _aiNotice = _receiptNotice(parsed, filled);
       });
     } catch (_) {
       if (mounted) {
@@ -250,6 +270,74 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   }
 
   bool get _isIncome => _type == TransactionType.income;
+
+  /// Jenis menurut struk yang berbeda dari jenis terpilih.
+  ReceiptDirection? get _receiptType {
+    final direction = _direction;
+    return direction == null || direction.type == _type ? null : direction;
+  }
+
+  /// Nominal struk yang berbeda dari isian; null bila cocok atau tak terbaca.
+  int? get _receiptAmount {
+    final amount = _parsed?.amount;
+    if (amount == null || amount > TransactionLimits.maxAmount) return null;
+    final typed = int.tryParse(_amount.text.trim());
+    return typed == null || typed == amount ? null : amount;
+  }
+
+  /// Tanggal struk yang berbeda dari tanggal terpilih.
+  DateTime? get _receiptDate {
+    final date = _parsed?.date;
+    if (date == null || !_dateAllowed(date)) return null;
+    return dateOnly(date) == _date ? null : dateOnly(date);
+  }
+
+  /// Pihak transaksi dari struk yang berbeda dari isian pengguna.
+  String? get _receiptCounterparty {
+    final party = _parsed?.counterpartyFor(income: _isIncome);
+    if (party == null) return null;
+    final value = party.length > TransactionLimits.maxCounterparty
+        ? party.substring(0, TransactionLimits.maxCounterparty)
+        : party;
+    final typed = _counterparty.text.trim();
+    if (typed.isEmpty || typed.toLowerCase() == value.toLowerCase()) {
+      return null;
+    }
+    return value;
+  }
+
+  /// Ringkasan hasil baca struk: apa yang diisi dan apa yang tidak cocok
+  /// dengan isian pengguna (isian pengguna tidak pernah ditimpa).
+  String _receiptNotice(ParsedReceipt parsed, List<String> filled) {
+    final mismatched = [
+      if (_receiptType != null) 'jenis',
+      if (_receiptAmount != null) 'nominal',
+      if (_receiptDate != null) 'tanggal',
+      if (_receiptCounterparty != null) 'pihak transaksi',
+    ];
+    final parts = <String>[
+      if (filled.isNotEmpty) 'AI mengisi ${filled.join(', ')} dari struk.',
+      if (_direction case final direction?
+          when filled.any((f) => f.startsWith('jenis')))
+        'Dipilih ${direction.type.label} karena ${direction.reason}.',
+      if (mismatched.isNotEmpty)
+        '${_capitalize(mismatched.join(', '))} berbeda dari struk; '
+            'lihat saran di bawah kolomnya.',
+    ];
+    if (parts.isEmpty) {
+      final readable =
+          parsed.amount != null ||
+          parsed.date != null ||
+          parsed.counterpartyFor(income: _isIncome) != null;
+      return readable
+          ? 'Struk terbaca dan cocok dengan isian Anda.'
+          : 'Struk terbaca, tetapi tidak ada data yang bisa diisi otomatis.';
+    }
+    return '${parts.join(' ')} Periksa kembali sebelum mengajukan.';
+  }
+
+  static String _capitalize(String text) =>
+      text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 
   /// Mengisi keterangan dari [parsed] sesuai jenis transaksi.
   bool _fillDescription(ParsedReceipt parsed) {
@@ -307,6 +395,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   void _clearReceipt() => setState(() {
     _receipt = null;
     _parsed = null;
+    _direction = null;
     _ocrText = '';
     _aiNotice = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
@@ -377,8 +466,20 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   selected: {_type},
                   onSelectionChanged: busy || _isReceivablePayment
                       ? null
-                      : (value) => _changeType(value.first),
+                      : (value) {
+                          _typeTouched = true;
+                          _changeType(value.first);
+                        },
                 ),
+                if (_receiptType case final direction?)
+                  _ReceiptHint(
+                    key: const ValueKey('receipt-hint-type'),
+                    prefix: 'Struk ini tampaknya ',
+                    value: '${direction.type.label}: ${direction.reason}',
+                    warning: true,
+                    actionLabel: 'Ganti',
+                    onApply: busy ? null : () => _changeType(direction.type),
+                  ),
                 const SizedBox(height: 16),
                 FadeSlideIn(
                   child: _AmountCard(
@@ -407,12 +508,31 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                     ),
                   ),
                 ),
+                if (_receiptAmount case final suggested?)
+                  _ReceiptHint(
+                    key: const ValueKey('receipt-hint-amount'),
+                    value: formatRupiah(suggested),
+                    onApply: busy
+                        ? null
+                        : () => setState(() => _amount.text = '$suggested'),
+                  ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _pickDate,
                   icon: const Icon(Icons.event_rounded),
                   label: Text('Tanggal: ${formatShortDate(_date)}'),
                 ),
+                if (_receiptDate case final suggested?)
+                  _ReceiptHint(
+                    key: const ValueKey('receipt-hint-date'),
+                    value: formatShortDate(suggested),
+                    onApply: busy
+                        ? null
+                        : () => setState(() {
+                            _date = suggested;
+                            _dateTouched = true;
+                          }),
+                  ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _description,
@@ -446,6 +566,17 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
+                if (_receiptCounterparty case final suggested?)
+                  _ReceiptHint(
+                    key: const ValueKey('receipt-hint-counterparty'),
+                    value: suggested,
+                    onApply: busy
+                        ? null
+                        : () => setState(() {
+                            _counterparty.text = suggested;
+                            _aiCounterparty = suggested;
+                          }),
+                  ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   key: const ValueKey('cash'),
@@ -826,6 +957,70 @@ class _CategorySuggestions extends StatelessWidget {
           style: const TextStyle(color: AppColors.muted, fontSize: 11),
         ),
       ],
+    );
+  }
+}
+
+/// Saran dari struk yang berbeda dari isian pengguna. Tidak menimpa apa pun
+/// sampai pengguna menekan "Pakai".
+class _ReceiptHint extends StatelessWidget {
+  const _ReceiptHint({
+    super.key,
+    required this.value,
+    required this.onApply,
+    this.prefix = 'Struk: ',
+    this.actionLabel = 'Pakai',
+    this.warning = false,
+  });
+  final String value;
+  final VoidCallback? onApply;
+  final String prefix;
+  final String actionLabel;
+
+  /// Ditonjolkan sebagai peringatan, mis. jenis transaksi tidak cocok.
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = warning ? const Color(0xFFD1236E) : AppColors.purple;
+    final row = Row(
+      children: [
+        Icon(
+          warning ? Icons.warning_amber_rounded : Icons.receipt_long_rounded,
+          size: 16,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '$prefix$value',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            maxLines: warning ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton(
+          onPressed: onApply,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(actionLabel),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: warning
+          ? Container(
+              padding: const EdgeInsets.only(left: 10),
+              decoration: BoxDecoration(
+                color: AppColors.soft(color, .1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: row,
+            )
+          : row,
     );
   }
 }

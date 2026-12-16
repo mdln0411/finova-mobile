@@ -32,11 +32,17 @@ class ApprovalUpdatesController extends ChangeNotifier {
   StreamSubscription<Object?>? _subscription;
   String? _companyId;
   String? _userId;
+  bool _isManager = false;
   int _generation = 0;
   bool _disposed = false;
 
   DateTime? _readMark;
   DateTime? _alertMark;
+
+  /// ID kabar yang sudah dinotifikasikan dan waktunya sama dengan
+  /// [_alertMark]; hanya di memori sesi ini.
+  final _alertedAtMark = <String>{};
+  bool _seeded = false;
 
   /// Kabar terbaru lebih dulu.
   List<ApprovalUpdate> updates = const [];
@@ -51,16 +57,24 @@ class ApprovalUpdatesController extends ChangeNotifier {
   String _key(String kind) => 'approval_$kind:$_userId:$_companyId';
 
   /// Mengganti pengguna/perusahaan yang dipantau; null berarti berhenti.
-  void bind({String? companyId, String? userId}) {
-    if (companyId == _companyId && userId == _userId) return;
+  /// [isManager]: ikut mengabarkan transaksi baru yang menunggu persetujuan.
+  void bind({String? companyId, String? userId, bool isManager = false}) {
+    if (companyId == _companyId &&
+        userId == _userId &&
+        isManager == _isManager) {
+      return;
+    }
     _companyId = companyId;
     _userId = userId;
+    _isManager = isManager;
     final generation = ++_generation;
     unawaited(_subscription?.cancel());
     _subscription = null;
     updates = const [];
     _readMark = null;
     _alertMark = null;
+    _alertedAtMark.clear();
+    _seeded = false;
     _emit();
     if (companyId == null || userId == null) return;
     unawaited(_start(generation, companyId, userId));
@@ -87,7 +101,11 @@ class ApprovalUpdatesController extends ChangeNotifier {
         .listen(
           (items) {
             if (_stale(generation)) return;
-            updates = ApprovalUpdate.forUser(items, userId);
+            updates = ApprovalUpdate.forUser(
+              items,
+              userId,
+              isManager: _isManager,
+            );
             _emit();
             unawaited(_alertNew(generation));
           },
@@ -100,9 +118,28 @@ class ApprovalUpdatesController extends ChangeNotifier {
   Future<void> _alertNew(int generation) async {
     final mark = _alertMark;
     if (mark == null || updates.isEmpty) return;
-    final fresh = updates.where((u) => u.at.isAfter(mark)).toList();
+    if (!_seeded) {
+      // Penanda dari sesi lalu: kabar tepat pada waktunya sudah dikabarkan.
+      _seeded = true;
+      _alertedAtMark.addAll(
+        updates.where((u) => u.at.isAtSameMomentAs(mark)).map((u) => u.id),
+      );
+    }
+    // Kabar yang waktunya sama persis dengan penanda belum tentu sudah
+    // dinotifikasikan (dua keputusan dalam milidetik yang sama).
+    final fresh = updates
+        .where(
+          (u) =>
+              u.at.isAfter(mark) ||
+              u.at.isAtSameMomentAs(mark) && !_alertedAtMark.contains(u.id),
+        )
+        .toList();
     if (fresh.isEmpty) return;
     final newest = fresh.first.at;
+    if (!newest.isAtSameMomentAs(mark)) _alertedAtMark.clear();
+    _alertedAtMark.addAll(
+      fresh.where((u) => u.at.isAtSameMomentAs(newest)).map((u) => u.id),
+    );
     _alertMark = newest;
     await store.write(_key('alerted'), newest);
     final notifier = alerts;

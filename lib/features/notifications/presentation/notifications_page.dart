@@ -62,7 +62,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
               message: 'Belum ada kabar persetujuan.',
               hint:
                   'Kabar muncul di sini saat Manager menyetujui atau menolak '
-                  'transaksi yang Anda ajukan.',
+                  'transaksi yang Anda ajukan. Manager juga mendapat kabar '
+                  'saat ada transaksi baru yang perlu disetujui.',
             ),
           );
         }
@@ -75,7 +76,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: _UpdateTile(
               update: updates[i],
               fresh: _fresh.contains(updates[i].id),
-              onTap: () => context.go('/transactions'),
+              onTap: () => context.go(
+                updates[i].awaitingApproval ? '/approvals' : '/transactions',
+              ),
             ),
           ),
         );
@@ -97,7 +100,11 @@ class _UpdateTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tx = update.transaction;
-    final color = update.approved ? AppColors.mint : AppColors.pink;
+    final color = update.awaitingApproval
+        ? AppColors.purple
+        : update.approved
+        ? AppColors.mint
+        : AppColors.pink;
     final reason = tx.rejectReason?.trim() ?? '';
     return Material(
       key: ValueKey('notice-${update.id}'),
@@ -112,7 +119,9 @@ class _UpdateTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SquircleIconBadge(
-                icon: update.approved
+                icon: update.awaitingApproval
+                    ? Icons.hourglass_top_rounded
+                    : update.approved
                     ? Icons.check_circle_rounded
                     : Icons.cancel_rounded,
                 bgColor: color,

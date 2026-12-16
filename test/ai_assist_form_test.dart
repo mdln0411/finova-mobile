@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:finova/app/theme/app_theme.dart';
+import 'package:finova/core/utils/rupiah.dart';
 import 'package:finova/features/ai_assist/data/receipt_text_reader.dart';
 import 'package:finova/features/chart_of_accounts/domain/default_chart_of_accounts.dart';
 import 'package:finova/features/company/domain/company.dart';
@@ -162,6 +163,43 @@ void main() {
     expect(find.text('50000'), findsOneWidget);
     expect(find.text('Beli ATK'), findsOneWidget);
     expect(find.textContaining('AI mengisi tanggal'), findsOneWidget);
+    // Nominal yang beda dari struk ditandai, bukan ditimpa.
+    expect(find.textContaining('Nominal berbeda dari struk'), findsOneWidget);
+    final hint = find.byKey(const ValueKey('receipt-hint-amount'));
+    expect(hint, findsOneWidget);
+    expect(find.text('Struk: ${formatRupiah(64900)}'), findsOneWidget);
+
+    await tester.tap(find.descendant(of: hint, matching: find.text('Pakai')));
+    await tester.pumpAndSettle();
+    expect(find.text('64900'), findsOneWidget);
+    expect(hint, findsNothing);
+  });
+
+  testWidgets('Semua kolom sudah diisi dan cocok: struk dinyatakan cocok', (
+    tester,
+  ) async {
+    ImagePickerPlatform.instance = _FakePicker();
+    await pumpForm(tester, reader: _FakeReader(_receiptText));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nominal (Rp)'),
+      '64900',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Keterangan'),
+      'Beli ATK',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Pihak transaksi (opsional)'),
+      'Indomaret',
+    );
+    await tester.tap(find.text('Galeri'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('berbeda dari struk'), findsNothing);
+    expect(find.byKey(const ValueKey('receipt-hint-amount')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('receipt-hint-counterparty')),
+      findsNothing,
+    );
   });
 
   testWidgets('Saran kategori muncul saat mengetik dan bisa dipilih', (
@@ -207,17 +245,32 @@ void main() {
   ) async {
     ImagePickerPlatform.instance = _FakePicker();
     await pumpForm(tester, reader: _FakeReader(_salesText));
-    // Foto dibaca saat jenis masih Pengeluaran.
+    // Jenis belum dipilih: nota penjualan membuat AI memilih Pemasukan.
     await tester.tap(find.text('Galeri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Toko Rahayu'), findsOneWidget);
+    expect(find.textContaining('Penjualan tas anyaman'), findsOneWidget);
+    expect(
+      find.textContaining('Dipilih Pemasukan karena struk berisi'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('receipt-hint-type')), findsNothing);
+
+    // Diganti manual ke Pengeluaran: isian disusun ulang, ada peringatan.
+    await tester.tap(find.text('Pengeluaran'));
     await tester.pumpAndSettle();
     expect(find.text('CV SINAR KRIYA'), findsOneWidget);
     expect(find.textContaining('Belanja tas anyaman'), findsOneWidget);
+    final typeHint = find.byKey(const ValueKey('receipt-hint-type'));
+    expect(typeHint, findsOneWidget);
 
-    await tester.tap(find.text('Pemasukan'));
+    await tester.tap(
+      find.descendant(of: typeHint, matching: find.text('Ganti')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Toko Rahayu'), findsOneWidget);
     expect(find.text('CV SINAR KRIYA'), findsNothing);
-    expect(find.textContaining('Penjualan tas anyaman'), findsOneWidget);
+    expect(typeHint, findsNothing);
 
     // Isian yang diketik pengguna tidak ikut diganti.
     await tester.enterText(

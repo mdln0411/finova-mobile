@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/company/application/company_controller.dart';
 import '../features/company/data/firebase_company_repository.dart';
+import '../features/company/domain/company.dart';
 import '../features/company/domain/company_repository.dart';
 import '../features/chart_of_accounts/domain/chart_of_accounts_repository.dart';
 import '../features/transactions/data/firebase_transactions_repository.dart';
@@ -96,6 +97,7 @@ class _FinovaAppState extends State<FinovaApp> {
   void _bindApprovalUpdates() => _approvalUpdates.bind(
     companyId: _company.context?.company.id,
     userId: widget.authController.user?.uid,
+    isManager: _company.context?.role == CompanyRole.manager,
   );
 
   /// Keluar akun: hapus pengingat agar tidak bocor ke pengguna berikutnya.

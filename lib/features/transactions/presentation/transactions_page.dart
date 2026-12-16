@@ -7,6 +7,7 @@ import '../../../core/widgets/filter_pills.dart';
 import '../../../core/widgets/bill_widgets.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
+import '../../../core/widgets/status_toast.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/application/chart_of_accounts_controller.dart';
 import '../../chart_of_accounts/domain/chart_of_accounts_repository.dart';
@@ -86,9 +87,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
     return account == null ? code : '${account.code} · ${account.name}';
   }
 
-  Future<void> _openForm([FinanceTransaction? existing]) {
+  Future<void> _openForm([FinanceTransaction? existing]) async {
     _controller.clearMessages();
-    return Navigator.of(context).push<bool>(
+    final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => TransactionFormPage(
           controller: _controller,
@@ -96,8 +97,27 @@ class _TransactionsPageState extends State<TransactionsPage> {
           bookkeepingStartDate: widget.company.company.bookkeepingStartDate,
           costCenters: _costCenters,
           existing: existing,
+          companyName: widget.company.company.name,
         ),
       ),
+    );
+    final notice = _controller.notice;
+    if (saved != true || notice == null || !mounted) return;
+    // Notifikasi melayang menggantikan banner di atas daftar, yang mudah
+    // terlewat karena berada di luar layar setelah form ditutup.
+    _controller.clearMessages();
+    final offline = notice == TransactionsController.offlineNotice;
+    showStatusToast(
+      context,
+      title: existing != null
+          ? 'Transaksi diperbarui'
+          : offline
+          ? 'Tersimpan di perangkat'
+          : 'Transaksi diajukan',
+      message: existing != null
+          ? 'Perubahan menunggu persetujuan Manager.'
+          : notice,
+      icon: offline ? Icons.cloud_off_rounded : Icons.send_rounded,
     );
   }
 

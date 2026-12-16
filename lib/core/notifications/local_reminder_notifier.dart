@@ -37,7 +37,8 @@ class LocalReminderNotifier implements ReminderNotifier, ApprovalAlerts {
       'approval_updates',
       'Status persetujuan',
       channelDescription:
-          'Kabar saat transaksi yang Anda ajukan disetujui atau ditolak.',
+          'Transaksi baru yang perlu disetujui, dan kabar saat transaksi '
+          'yang Anda ajukan disetujui atau ditolak.',
       importance: Importance.high,
       priority: Priority.high,
     ),

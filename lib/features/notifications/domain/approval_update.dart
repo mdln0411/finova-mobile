@@ -1,7 +1,8 @@
 import '../../../core/utils/rupiah.dart';
 import '../../transactions/domain/finance_transaction.dart';
 
-/// Kabar bahwa transaksi yang diajukan pengguna sudah diputuskan Manager.
+/// Kabar transaksi: untuk pengaju, keputusan Manager atas transaksinya;
+/// untuk Manager, transaksi baru dari anggota lain yang menunggu keputusan.
 class ApprovalUpdate {
   const ApprovalUpdate(this.transaction);
   final FinanceTransaction transaction;
@@ -9,34 +10,50 @@ class ApprovalUpdate {
   String get id => transaction.id;
   bool get approved => transaction.status == TransactionStatus.approved;
 
-  /// Waktu keputusan (server).
-  DateTime get at => transaction.approvedAt!;
+  /// Transaksi baru yang menunggu persetujuan (kabar untuk Manager).
+  bool get awaitingApproval => transaction.isPending;
 
-  String get title => approved ? 'Transaksi disetujui' : 'Transaksi ditolak';
+  /// Waktu kabar (server): saat diajukan atau saat diputuskan.
+  DateTime get at =>
+      awaitingApproval ? transaction.createdAt : transaction.approvedAt!;
+
+  String get title => awaitingApproval
+      ? 'Transaksi baru perlu persetujuan'
+      : approved
+      ? 'Transaksi disetujui'
+      : 'Transaksi ditolak';
 
   String get body {
     final tx = transaction;
     final what =
         '${tx.type.label} ${formatRupiah(tx.amount)} · ${tx.description}';
     final reason = tx.rejectReason?.trim() ?? '';
+    if (awaitingApproval) return '$what menunggu persetujuan Anda.';
     if (approved) return '$what sudah masuk pembukuan.';
     return reason.isEmpty ? what : '$what. Alasan: $reason';
   }
 
-  /// Keputusan atas transaksi yang dibuat [userId], terbaru lebih dulu.
-  /// Transaksi yang disetujui sendiri (Manager yang juga mencatat) tidak
-  /// dikabarkan karena pengguna sudah tahu.
+  /// Kabar untuk [userId], terbaru lebih dulu:
+  /// - keputusan atas transaksi yang dibuatnya. Transaksi yang disetujui
+  ///   sendiri (Manager yang juga mencatat) tidak dikabarkan;
+  /// - bila [isManager], transaksi anggota lain yang masih menunggu. Kabar
+  ///   ini hilang dari daftar begitu transaksinya diputuskan.
   static List<ApprovalUpdate> forUser(
     Iterable<FinanceTransaction> transactions,
     String userId, {
+    bool isManager = false,
     int limit = 50,
   }) {
     final result = [
       for (final tx in transactions)
         if (tx.createdBy == userId &&
-            tx.status != TransactionStatus.pending &&
-            tx.approvedAt != null &&
-            tx.approvedBy != userId)
+                tx.status != TransactionStatus.pending &&
+                tx.approvedAt != null &&
+                tx.approvedBy != userId ||
+            isManager &&
+                tx.isPending &&
+                !tx.isSyncing &&
+                tx.createdBy != userId)
           ApprovalUpdate(tx),
     ]..sort((a, b) => b.at.compareTo(a.at));
     return result.length > limit ? result.sublist(0, limit) : result;

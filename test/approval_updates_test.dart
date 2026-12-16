@@ -69,6 +69,24 @@ void main() {
       expect(updates.map((u) => u.id), ['baru', 'lama']);
     });
 
+    test('Manager: transaksi anggota lain yang menunggu ikut dikabarkan', () {
+      final items = [
+        sampleTransaction(id: 'dari-finance', createdBy: 'finance-1'),
+        sampleTransaction(id: 'milik-sendiri', createdBy: 'manager-1'),
+        decided('sudah-diputus', at: t0),
+      ];
+      final manager = ApprovalUpdate.forUser(
+        items,
+        'manager-1',
+        isManager: true,
+      );
+      expect(manager.map((u) => u.id), ['dari-finance']);
+      expect(manager.single.title, 'Transaksi baru perlu persetujuan');
+      expect(manager.single.body, endsWith('menunggu persetujuan Anda.'));
+      // Tanpa peran Manager, transaksi menunggu tidak dikabarkan.
+      expect(ApprovalUpdate.forUser(items, 'manager-1'), isEmpty);
+    });
+
     test('isi kabar disetujui dan ditolak', () {
       final ok = ApprovalUpdate(decided('a', at: t0));
       expect(ok.title, 'Transaksi disetujui');
@@ -106,6 +124,51 @@ void main() {
       addTearDown(c.dispose);
       return c;
     }
+
+    test('Manager dinotifikasi saat anggota mengajukan transaksi', () async {
+      final finance = FakeTransactionsRepository(uid: 'finance-1');
+      addTearDown(finance.dispose);
+      final c = ApprovalUpdatesController(
+        repository: finance,
+        store: store,
+        alerts: alerts,
+        clock: () => t0,
+      )..bind(companyId: 'c', userId: 'manager-1', isManager: true);
+      addTearDown(c.dispose);
+      await pumpEventQueue();
+
+      final draft = TransactionDraft(
+        type: TransactionType.expense,
+        amount: 75000,
+        date: DateTime.utc(2026, 12, 2),
+        description: 'Bensin operasional',
+        cashAccountId: '1100',
+        categoryAccountId: '5500',
+      );
+      await finance.create('c', 'baru', draft);
+      await pumpEventQueue();
+      expect(alerts.shown.map((u) => u.title), [
+        'Transaksi baru perlu persetujuan',
+      ]);
+      expect(c.unreadCount, 1);
+
+      // Setelah diputuskan, kabar menunggu hilang dari kotak masuk.
+      await finance.approve('c', 'baru');
+      await pumpEventQueue();
+      expect(c.updates, isEmpty);
+    });
+
+    test('dua keputusan pada waktu yang sama tetap dikabarkan', () async {
+      final c = create()..bind(companyId: 'c', userId: 'finance-1');
+      await pumpEventQueue();
+      final t1 = t0.add(const Duration(minutes: 5));
+      repo.events.add([decided('a', at: t1)]);
+      await pumpEventQueue();
+      repo.events.add([decided('a', at: t1), decided('b', at: t1)]);
+      await pumpEventQueue();
+      expect(alerts.shown.map((u) => u.id), ['a', 'b']);
+      expect(c.updates, hasLength(2));
+    });
 
     test('pertama dipasang: keputusan lama tidak dikabarkan ulang', () async {
       repo.items = [decided('lama', at: t0.subtract(const Duration(days: 1)))];
