@@ -54,6 +54,7 @@ abstract class Bill {
     this.approvedBy,
     this.approvedAt,
     this.rejectReason,
+    this.hasReceipt = false,
   });
   final String id;
   final String number;
@@ -67,6 +68,10 @@ abstract class Bill {
   final String? approvedBy;
   final DateTime? approvedAt;
   final String? rejectReason;
+
+  /// True bila foto nota tersimpan di `payable_receipts/{id}` (utang) atau
+  /// `receivable_receipts/{id}` (piutang). Nota tidak dibaca OCR.
+  final bool hasReceipt;
 
   /// Nama pelanggan (piutang) atau pemasok (utang).
   String get partyName;

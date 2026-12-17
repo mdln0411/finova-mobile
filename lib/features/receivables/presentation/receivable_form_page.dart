@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/utils/date_format.dart';
@@ -10,6 +11,9 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../transactions/domain/bill.dart';
 import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transaction_receipt.dart';
+import '../../transactions/presentation/widgets/receipt_attachment.dart';
+import '../../transactions/presentation/widgets/receipt_viewer.dart';
 import '../application/receivables_controller.dart';
 import '../domain/receivable.dart';
 import '../../../core/constants/app_icons.dart';
@@ -50,6 +54,37 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
   late DateTime _issueDate = widget.existing?.issueDate ?? _defaultDate;
   late DateTime _dueDate = widget.existing?.dueDate ?? _issueDate;
   String? _error;
+
+  /// Foto nota baru yang dipilih; null = tidak mengganti.
+  ReceiptImage? _receipt;
+
+  /// Foto nota lama dihapus pengguna saat edit.
+  bool _removeReceipt = false;
+  bool _picking = false;
+
+  bool get _hasSavedReceipt =>
+      (widget.existing?.hasReceipt ?? false) && !_removeReceipt;
+
+  Future<void> _pickReceipt(ImageSource source) async {
+    setState(() => _picking = true);
+    final result = await pickReceiptImage(source);
+    if (!mounted) return;
+    setState(() {
+      _picking = false;
+      if (result == null) return;
+      final (receipt, error) = result;
+      _error = error;
+      if (receipt != null) {
+        _receipt = receipt;
+        _removeReceipt = false;
+      }
+    });
+  }
+
+  void _clearReceipt() => setState(() {
+    _receipt = null;
+    if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
+  });
 
   @override
   void dispose() {
@@ -112,6 +147,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
       status: existing?.status ?? TransactionStatus.pending,
       createdBy: existing?.createdBy ?? widget.controller.userId ?? '',
       createdAt: existing?.createdAt ?? DateTime.now(),
+      hasReceipt: existing?.hasReceipt ?? false,
     );
     final error = receivable.validate(
       accounts: widget.revenueAccounts,
@@ -120,8 +156,13 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     setState(() => _error = error);
     if (error != null) return;
     final ok = existing == null
-        ? await widget.controller.create(receivable)
-        : await widget.controller.update(existing, receivable);
+        ? await widget.controller.create(receivable, receipt: _receipt)
+        : await widget.controller.update(
+            existing,
+            receivable,
+            receipt: _receipt,
+            removeReceipt: _removeReceipt,
+          );
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pop(true);
@@ -243,6 +284,23 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
                 decoration: const InputDecoration(
                   labelText: 'Keterangan',
                   alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ReceiptAttachmentCard(
+                title: 'Foto nota (opsional)',
+                subtitle:
+                    'Nota, faktur, atau kuitansi piutang sebagai bukti untuk '
+                    'Manager. Foto tidak dibaca otomatis.',
+                receipt: _receipt,
+                hasSavedReceipt: _receipt == null && _hasSavedReceipt,
+                busy: busy || _picking,
+                onPick: _pickReceipt,
+                onClear: _clearReceipt,
+                onViewSaved: () => showReceiptDialog(
+                  context,
+                  () => widget.controller.loadReceipt(widget.existing!),
+                  title: 'Foto nota piutang',
                 ),
               ),
               const SizedBox(height: 20),

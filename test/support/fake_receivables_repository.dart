@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:finova/features/receivables/domain/receivable.dart';
 import 'package:finova/features/receivables/domain/receivables_repository.dart';
 import 'package:finova/features/transactions/domain/finance_transaction.dart';
+import 'package:finova/features/transactions/domain/transaction_receipt.dart';
 
 class FakeReceivablesRepository implements ReceivablesRepository {
   FakeReceivablesRepository({this.uid = 'test-user'});
@@ -11,6 +12,9 @@ class FakeReceivablesRepository implements ReceivablesRepository {
   List<Receivable> items = [];
   List<FinanceTransaction> payments = [];
   final calls = <String>[];
+
+  /// Foto nota tersimpan per ID tagihan.
+  final receipts = <String, ReceiptImage>{};
   int _seq = 0;
   final _receivableEvents = StreamController<List<Receivable>>.broadcast();
   final _paymentEvents = StreamController<List<FinanceTransaction>>.broadcast();
@@ -34,6 +38,7 @@ class FakeReceivablesRepository implements ReceivablesRepository {
     Receivable? fields,
     TransactionStatus? status,
     String? reason,
+    bool? hasReceipt,
   }) {
     final source = fields ?? old;
     return Receivable(
@@ -51,6 +56,7 @@ class FakeReceivablesRepository implements ReceivablesRepository {
       approvedBy: status == null ? old.approvedBy : uid,
       approvedAt: status == null ? old.approvedAt : DateTime.now(),
       rejectReason: status == null ? old.rejectReason : reason,
+      hasReceipt: hasReceipt ?? old.hasReceipt,
     );
   }
 
@@ -70,9 +76,14 @@ class FakeReceivablesRepository implements ReceivablesRepository {
   String newReceivableId(String companyId) => 'receivable-${++_seq}';
 
   @override
-  Future<void> create(String companyId, Receivable receivable) async {
+  Future<void> create(
+    String companyId,
+    Receivable receivable, {
+    ReceiptImage? receipt,
+  }) async {
     calls.add('create:${receivable.id}');
     if (items.any((item) => item.id == receivable.id)) return;
+    if (receipt != null) receipts[receivable.id] = receipt;
     final created = Receivable(
       id: receivable.id,
       customerName: receivable.customerName,
@@ -85,25 +96,47 @@ class FakeReceivablesRepository implements ReceivablesRepository {
       status: TransactionStatus.pending,
       createdBy: uid,
       createdAt: DateTime.now(),
+      hasReceipt: receipt != null,
     );
     items = [...items, _copy(created)];
     _publishReceivables();
   }
 
   @override
-  Future<void> update(String companyId, Receivable receivable) async {
+  Future<void> update(
+    String companyId,
+    Receivable receivable, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) async {
     calls.add('update:${receivable.id}');
     final old = items.firstWhere((item) => item.id == receivable.id);
-    _replace(_copy(old, fields: receivable));
+    if (receipt != null) {
+      receipts[receivable.id] = receipt;
+    } else if (removeReceipt) {
+      receipts.remove(receivable.id);
+    }
+    _replace(
+      _copy(old, fields: receivable, hasReceipt: receipts.containsKey(receivable.id)),
+    );
     _publishReceivables();
   }
 
   @override
-  Future<void> delete(String companyId, String id) async {
+  Future<void> delete(
+    String companyId,
+    String id, {
+    bool hasReceipt = false,
+  }) async {
     calls.add('delete:$id');
+    receipts.remove(id);
     items = items.where((item) => item.id != id).toList();
     _publishReceivables();
   }
+
+  @override
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id) async =>
+      receipts[id];
 
   @override
   Future<void> approve(String companyId, String id) async {

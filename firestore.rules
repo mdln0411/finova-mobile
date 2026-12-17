@@ -212,7 +212,7 @@ service cloud.firestore {
           && ((resource.data.createdBy == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'customerName', 'number', 'amount', 'revenueAccountId',
-                'issueDate', 'dueDate', 'description'])
+                'issueDate', 'dueDate', 'description', 'hasReceipt'])
               && validReceivableBody(companyId))
             || (manager(companyId) && validDecision()));
         allow delete: if activeCompany(companyId)
@@ -238,7 +238,7 @@ service cloud.firestore {
           && ((resource.data.createdBy == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'supplierName', 'number', 'amount', 'expenseAccountId',
-                'issueDate', 'dueDate', 'description'])
+                'issueDate', 'dueDate', 'description', 'hasReceipt'])
               && validPayableBody(companyId))
             || (manager(companyId) && validDecision()));
         allow delete: if activeCompany(companyId)
@@ -293,6 +293,34 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/companies/$(companyId)/transactions/$(txId)).data.get('hasReceipt', false) == false));
       }
 
+      // Foto nota piutang (base64, tanpa OCR). Aturannya sama dengan foto
+      // bukti transaksi: ditulis pembuat selama `pending`, dibaca anggota aktif.
+      match /receivable_receipts/{billId} {
+        allow get: if activeCompany(companyId);
+        allow list: if false;
+        allow create, update: if activeCompany(companyId)
+          && validBillReceipt(companyId, 'receivables', billId);
+        allow delete: if activeCompany(companyId)
+          && resource.data.createdBy == request.auth.uid
+          && (!existsAfter(/databases/$(database)/documents/companies/$(companyId)/receivables/$(billId))
+            || (getAfter(/databases/$(database)/documents/companies/$(companyId)/receivables/$(billId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)/receivables/$(billId)).data.get('hasReceipt', false) == false));
+      }
+
+      // Foto nota utang (base64, tanpa OCR). Aturannya sama dengan foto
+      // bukti transaksi: ditulis pembuat selama `pending`, dibaca anggota aktif.
+      match /payable_receipts/{billId} {
+        allow get: if activeCompany(companyId);
+        allow list: if false;
+        allow create, update: if activeCompany(companyId)
+          && validBillReceipt(companyId, 'payables', billId);
+        allow delete: if activeCompany(companyId)
+          && resource.data.createdBy == request.auth.uid
+          && (!existsAfter(/databases/$(database)/documents/companies/$(companyId)/payables/$(billId))
+            || (getAfter(/databases/$(database)/documents/companies/$(companyId)/payables/$(billId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)/payables/$(billId)).data.get('hasReceipt', false) == false));
+      }
+
       // Cost center: pengelompokan transaksi (divisi/proyek/cabang).
       // Dikelola Manager; dinonaktifkan, tidak dihapus, agar transaksi lama
       // tetap merujuk ke dokumen yang ada.
@@ -329,6 +357,21 @@ service cloud.firestore {
         && tx.createdBy == request.auth.uid
         && tx.status == 'pending'
         && tx.hasReceipt == true;
+    }
+
+    // Foto nota utang/piutang; [bills] = 'payables' atau 'receivables'.
+    function validBillReceipt(companyId, bills, billId) {
+      let d = request.resource.data;
+      let bill = getAfter(/databases/$(database)/documents/companies/$(companyId)/$(bills)/$(billId)).data;
+      return d.keys().hasAll(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.keys().hasOnly(['image', 'contentType', 'createdBy', 'createdAt'])
+        && d.image is string && d.image.size() >= 1 && d.image.size() <= 900000
+        && d.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && d.createdBy == request.auth.uid
+        && d.createdAt == request.time
+        && bill.createdBy == request.auth.uid
+        && bill.status == 'pending'
+        && bill.hasReceipt == true;
     }
 
     function validCostCenterName(name) {
@@ -401,7 +444,9 @@ service cloud.firestore {
           'createdAt', 'approvedBy', 'approvedAt', 'rejectReason'])
         && d.keys().hasOnly(['customerName', 'number', 'amount', 'issueDate',
           'dueDate', 'description', 'revenueAccountId', 'status', 'createdBy',
-          'createdAt', 'approvedBy', 'approvedAt', 'rejectReason'])
+          'createdAt', 'approvedBy', 'approvedAt', 'rejectReason',
+          'hasReceipt'])
+        && d.get('hasReceipt', false) is bool
         && d.customerName is string && d.customerName.size() >= 2
         && d.customerName.size() <= 100
         && d.customerName.matches('(?s).*[^[:space:]].*')
@@ -432,7 +477,9 @@ service cloud.firestore {
           'createdAt', 'approvedBy', 'approvedAt', 'rejectReason'])
         && d.keys().hasOnly(['supplierName', 'number', 'amount', 'issueDate',
           'dueDate', 'description', 'expenseAccountId', 'status', 'createdBy',
-          'createdAt', 'approvedBy', 'approvedAt', 'rejectReason'])
+          'createdAt', 'approvedBy', 'approvedAt', 'rejectReason',
+          'hasReceipt'])
+        && d.get('hasReceipt', false) is bool
         && d.supplierName is string && d.supplierName.size() >= 2
         && d.supplierName.size() <= 100
         && d.supplierName.matches('(?s).*[^[:space:]].*')

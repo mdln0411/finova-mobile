@@ -6,7 +6,11 @@ import '../domain/receivable_status.dart';
 
 abstract final class ReceivableCodec {
   /// Field yang dapat diisi/diedit pembuat selama `pending`.
-  static Map<String, dynamic> draftValues(Receivable receivable) => {
+  /// [hasReceipt] ditetapkan repository: true bila foto nota tersimpan.
+  static Map<String, dynamic> draftValues(
+    Receivable receivable, {
+    bool hasReceipt = false,
+  }) => {
     'customerName': receivable.customerName.trim(),
     'number': receivable.number.trim(),
     'amount': receivable.amount,
@@ -14,6 +18,9 @@ abstract final class ReceivableCodec {
     'issueDate': Timestamp.fromDate(dateOnly(receivable.issueDate)),
     'dueDate': Timestamp.fromDate(dateOnly(receivable.dueDate)),
     'description': receivable.description.trim(),
+    // Hanya ditulis bila ada foto, agar dokumen tanpa nota tetap sama
+    // seperti sebelum fitur nota ada.
+    if (hasReceipt) 'hasReceipt': true,
   };
 
   static Receivable fromDocument(String id, Map<String, dynamic> data) {
@@ -27,6 +34,8 @@ abstract final class ReceivableCodec {
     final approvedAt = data['approvedAt'];
     final approvedBy = data['approvedBy'];
     final rejectReason = data['rejectReason'];
+    // Dokumen lama belum punya field ini.
+    final hasReceipt = data['hasReceipt'] ?? false;
     if (status == null ||
         data['customerName'] is! String ||
         data['number'] is! String ||
@@ -40,7 +49,8 @@ abstract final class ReceivableCodec {
         createdAt is! Timestamp ||
         (approvedAt != null && approvedAt is! Timestamp) ||
         (approvedBy != null && approvedBy is! String) ||
-        (rejectReason != null && rejectReason is! String)) {
+        (rejectReason != null && rejectReason is! String) ||
+        hasReceipt is! bool) {
       throw const ReceivableFailure(
         'Format piutang belum sesuai. Hubungi Manager untuk memeriksa data.',
       );
@@ -60,6 +70,7 @@ abstract final class ReceivableCodec {
       approvedBy: approvedBy as String?,
       approvedAt: (approvedAt as Timestamp?)?.toDate(),
       rejectReason: rejectReason as String?,
+      hasReceipt: hasReceipt,
     );
   }
 }

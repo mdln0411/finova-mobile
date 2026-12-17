@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../transactions/data/transaction_codec.dart';
 import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transaction_receipt.dart';
 import '../domain/receivable.dart';
 import '../domain/receivable_status.dart';
 import '../domain/receivables_repository.dart';
@@ -47,6 +48,29 @@ class FirebaseReceivablesRepository implements ReceivablesRepository {
     }
     return _collection(companyId).doc(id);
   }
+
+  /// Foto nota disimpan terpisah agar daftar piutang tetap ringan.
+  DocumentReference<Map<String, dynamic>> _receiptDoc(
+    String companyId,
+    String id,
+  ) {
+    _doc(companyId, id);
+    return _store
+        .collection('companies')
+        .doc(companyId)
+        .collection('receivable_receipts')
+        .doc(id);
+  }
+
+  static Map<String, dynamic> _receiptValues(
+    ReceiptImage receipt,
+    String uid,
+  ) => {
+    'image': receipt.base64Data,
+    'contentType': receipt.contentType,
+    'createdBy': uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  };
 
   ReceivableFailure _failure(Object error) {
     if (error is ReceivableFailure) return error;
@@ -166,7 +190,11 @@ class FirebaseReceivablesRepository implements ReceivablesRepository {
   String newReceivableId(String companyId) => _collection(companyId).doc().id;
 
   @override
-  Future<void> create(String companyId, Receivable receivable) =>
+  Future<void> create(
+    String companyId,
+    Receivable receivable, {
+    ReceiptImage? receipt,
+  }) =>
       _guard(() async {
         final uid = _uid(companyId);
         final reference = _doc(companyId, receivable.id);
@@ -177,7 +205,10 @@ class FirebaseReceivablesRepository implements ReceivablesRepository {
             throw const ReceivableFailure('ID piutang sudah digunakan.');
           }
           transaction.set(reference, {
-            ...ReceivableCodec.draftValues(receivable),
+            ...ReceivableCodec.draftValues(
+          receivable,
+          hasReceipt: receipt != null,
+        ),
             'status': TransactionStatus.pending.name,
             'createdBy': uid,
             'createdAt': FieldValue.serverTimestamp(),
@@ -185,24 +216,63 @@ class FirebaseReceivablesRepository implements ReceivablesRepository {
             'approvedAt': null,
             'rejectReason': null,
           });
+          if (receipt != null) {
+            transaction.set(
+              _receiptDoc(companyId, receivable.id),
+              _receiptValues(receipt, uid),
+            );
+          }
         });
       });
 
   @override
-  Future<void> update(String companyId, Receivable receivable) =>
+  Future<void> update(
+    String companyId,
+    Receivable receivable, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) => _guard(() async {
+    final uid = _uid(companyId);
+    final hasReceipt =
+        receipt != null || (receivable.hasReceipt && !removeReceipt);
+    final batch = _store.batch();
+    batch.update(_doc(companyId, receivable.id), {
+      ...ReceivableCodec.draftValues(receivable, hasReceipt: hasReceipt),
+      if (!hasReceipt && receivable.hasReceipt) 'hasReceipt': FieldValue.delete(),
+    });
+    if (receipt != null) {
+      batch.set(_receiptDoc(companyId, receivable.id), _receiptValues(receipt, uid));
+    } else if (removeReceipt) {
+      batch.delete(_receiptDoc(companyId, receivable.id));
+    }
+    await batch.commit();
+  });
+
+  @override
+  Future<void> delete(String companyId, String id, {bool hasReceipt = false}) =>
       _guard(() async {
         _uid(companyId);
-        await _doc(
-          companyId,
-          receivable.id,
-        ).update(ReceivableCodec.draftValues(receivable));
+        final batch = _store.batch();
+        batch.delete(_doc(companyId, id));
+        if (hasReceipt) batch.delete(_receiptDoc(companyId, id));
+        await batch.commit();
       });
 
   @override
-  Future<void> delete(String companyId, String id) => _guard(() async {
-    _uid(companyId);
-    await _doc(companyId, id).delete();
-  });
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id) async {
+    try {
+      _uid(companyId);
+      final snapshot = await _receiptDoc(companyId, id).get().timeout(_timeout);
+      final data = snapshot.data();
+      if (data == null) return null;
+      final image = data['image'];
+      final type = data['contentType'];
+      if (image is! String || type is! String) return null;
+      return ReceiptImage(base64Data: image, contentType: type);
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 
   /// Hanya status yang berubah. Jurnal Piutang/Pendapatan dihitung
   /// [LedgerCalculator] langsung dari piutang approved, sehingga tidak ada

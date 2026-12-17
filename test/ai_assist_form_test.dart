@@ -108,8 +108,8 @@ void main() {
     expect(reader.paths, ['struk.png']);
     expect(
       find.text(
-        'AI mengisi nominal, tanggal, keterangan, pihak transaksi, kategori '
-        'dari struk. '
+        'AI mengisi nominal, tanggal, akun tunai, keterangan, pihak '
+        'transaksi, kategori dari struk. '
         'Periksa kembali sebelum mengajukan.',
       ),
       findsOneWidget,

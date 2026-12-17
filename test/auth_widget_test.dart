@@ -293,7 +293,14 @@ void main() {
       isNull,
     );
     ready.complete(AuthController(repo));
-    await tester.pumpAndSettle();
+    // Maskot onboarding beranimasi terus, jadi pumpAndSettle tak selesai.
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Selamat datang kembali.'), findsOneWidget);
   });
 

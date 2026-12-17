@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../company/domain/company.dart';
 import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transaction_receipt.dart';
 import '../domain/receivable.dart';
 import '../domain/receivable_status.dart';
 import '../domain/receivables_repository.dart';
@@ -148,17 +149,27 @@ class ReceivablesController extends ChangeNotifier {
     }
   }
 
-  Future<bool> create(Receivable receivable) => _run(
-    () => repository.create(companyId, receivable),
+  Future<bool> create(Receivable receivable, {ReceiptImage? receipt}) => _run(
+    () => repository.create(companyId, receivable, receipt: receipt),
     'Piutang diajukan dan menunggu persetujuan Manager.',
   );
 
-  Future<bool> update(Receivable existing, Receivable receivable) {
+  Future<bool> update(
+    Receivable existing,
+    Receivable receivable, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) {
     if (!existing.canModify(userId) || existing.id != receivable.id) {
       return _denied();
     }
     return _run(
-      () => repository.update(companyId, receivable),
+      () => repository.update(
+        companyId,
+        receivable,
+        receipt: receipt,
+        removeReceipt: removeReceipt && existing.hasReceipt,
+      ),
       'Piutang diperbarui.',
     );
   }
@@ -166,9 +177,23 @@ class ReceivablesController extends ChangeNotifier {
   Future<bool> delete(Receivable receivable) {
     if (!receivable.canModify(userId)) return _denied();
     return _run(
-      () => repository.delete(companyId, receivable.id),
+      () => repository.delete(
+        companyId,
+        receivable.id,
+        hasReceipt: receivable.hasReceipt,
+      ),
       'Piutang dihapus.',
     );
+  }
+
+  /// Foto nota piutang; galat dibiarkan naik agar UI dapat menampilkannya.
+  Future<ReceiptImage?> loadReceipt(Receivable receivable) async {
+    if (!receivable.hasReceipt) return null;
+    try {
+      return await repository.fetchReceipt(companyId, receivable.id);
+    } catch (error) {
+      throw ReceivableFailure(_message(error));
+    }
   }
 
   Future<bool> approve(Receivable receivable) {

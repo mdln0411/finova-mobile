@@ -19,6 +19,7 @@ class Payable extends Bill {
     super.approvedBy,
     super.approvedAt,
     super.rejectReason,
+    super.hasReceipt,
   });
   final String supplierName;
   final String expenseAccountId;

@@ -10,6 +10,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../transactions/presentation/widgets/bill_payment_tile.dart';
+import '../../transactions/presentation/widgets/receipt_viewer.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/default_chart_of_accounts.dart';
 import '../../company/domain/company.dart';
@@ -180,6 +181,19 @@ class PayableDetailPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (currentPayable.hasReceipt) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const ValueKey('payable-receipt'),
+                  onPressed: () => showReceiptDialog(
+                    context,
+                    () => controller.loadReceipt(currentPayable),
+                    title: 'Foto nota utang',
+                  ),
+                  icon: const Icon(AppIcons.receipt),
+                  label: const Text('Lihat foto nota'),
+                ),
+              ],
               if (controller.isManager && currentPayable.isPending) ...[
                 const SizedBox(height: 12),
                 Wrap(

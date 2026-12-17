@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../transactions/data/transaction_codec.dart';
 import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transaction_receipt.dart';
 import '../domain/payable.dart';
 import '../domain/payable_status.dart';
 import '../domain/payables_repository.dart';
@@ -45,6 +46,29 @@ class FirebasePayablesRepository implements PayablesRepository {
     }
     return _collection(companyId).doc(id);
   }
+
+  /// Foto nota disimpan terpisah agar daftar utang tetap ringan.
+  DocumentReference<Map<String, dynamic>> _receiptDoc(
+    String companyId,
+    String id,
+  ) {
+    _doc(companyId, id);
+    return _store
+        .collection('companies')
+        .doc(companyId)
+        .collection('payable_receipts')
+        .doc(id);
+  }
+
+  static Map<String, dynamic> _receiptValues(
+    ReceiptImage receipt,
+    String uid,
+  ) => {
+    'image': receipt.base64Data,
+    'contentType': receipt.contentType,
+    'createdBy': uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  };
 
   PayableFailure _failure(Object error) {
     if (error is PayableFailure) return error;
@@ -161,7 +185,11 @@ class FirebasePayablesRepository implements PayablesRepository {
   String newPayableId(String companyId) => _collection(companyId).doc().id;
 
   @override
-  Future<void> create(String companyId, Payable payable) => _guard(() async {
+  Future<void> create(
+    String companyId,
+    Payable payable, {
+    ReceiptImage? receipt,
+  }) => _guard(() async {
     final uid = _uid(companyId);
     final reference = _doc(companyId, payable.id);
     await _store.runTransaction((transaction) async {
@@ -171,7 +199,10 @@ class FirebasePayablesRepository implements PayablesRepository {
         throw const PayableFailure('ID utang sudah digunakan.');
       }
       transaction.set(reference, {
-        ...PayableCodec.draftValues(payable),
+        ...PayableCodec.draftValues(
+          payable,
+          hasReceipt: receipt != null,
+        ),
         'status': TransactionStatus.pending.name,
         'createdBy': uid,
         'createdAt': FieldValue.serverTimestamp(),
@@ -179,20 +210,63 @@ class FirebasePayablesRepository implements PayablesRepository {
         'approvedAt': null,
         'rejectReason': null,
       });
+      if (receipt != null) {
+        transaction.set(
+          _receiptDoc(companyId, payable.id),
+          _receiptValues(receipt, uid),
+        );
+      }
     });
   });
 
   @override
-  Future<void> update(String companyId, Payable payable) => _guard(() async {
-    _uid(companyId);
-    await _doc(companyId, payable.id).update(PayableCodec.draftValues(payable));
+  Future<void> update(
+    String companyId,
+    Payable payable, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) => _guard(() async {
+    final uid = _uid(companyId);
+    final hasReceipt =
+        receipt != null || (payable.hasReceipt && !removeReceipt);
+    final batch = _store.batch();
+    batch.update(_doc(companyId, payable.id), {
+      ...PayableCodec.draftValues(payable, hasReceipt: hasReceipt),
+      if (!hasReceipt && payable.hasReceipt) 'hasReceipt': FieldValue.delete(),
+    });
+    if (receipt != null) {
+      batch.set(_receiptDoc(companyId, payable.id), _receiptValues(receipt, uid));
+    } else if (removeReceipt) {
+      batch.delete(_receiptDoc(companyId, payable.id));
+    }
+    await batch.commit();
   });
 
   @override
-  Future<void> delete(String companyId, String id) => _guard(() async {
-    _uid(companyId);
-    await _doc(companyId, id).delete();
-  });
+  Future<void> delete(String companyId, String id, {bool hasReceipt = false}) =>
+      _guard(() async {
+        _uid(companyId);
+        final batch = _store.batch();
+        batch.delete(_doc(companyId, id));
+        if (hasReceipt) batch.delete(_receiptDoc(companyId, id));
+        await batch.commit();
+      });
+
+  @override
+  Future<ReceiptImage?> fetchReceipt(String companyId, String id) async {
+    try {
+      _uid(companyId);
+      final snapshot = await _receiptDoc(companyId, id).get().timeout(_timeout);
+      final data = snapshot.data();
+      if (data == null) return null;
+      final image = data['image'];
+      final type = data['contentType'];
+      if (image is! String || type is! String) return null;
+      return ReceiptImage(base64Data: image, contentType: type);
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 
   @override
   Future<void> approve(String companyId, String id) => _guard(() async {

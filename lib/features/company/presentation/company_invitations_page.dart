@@ -54,10 +54,10 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
         footer: TextButton(
           onPressed: busy
               ? null
-              : () => context.go(widget.manage ? '/settings' : '/company'),
+              : () => context.go(widget.manage ? '/menu' : '/company'),
           child: Text(
             widget.manage
-                ? 'Kembali ke Pengaturan'
+                ? 'Kembali ke Menu'
                 : 'Kembali ke pilihan perusahaan',
           ),
         ),

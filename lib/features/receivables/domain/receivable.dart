@@ -19,6 +19,7 @@ class Receivable extends Bill {
     super.approvedBy,
     super.approvedAt,
     super.rejectReason,
+    super.hasReceipt,
   });
   final String customerName;
   final String revenueAccountId;

@@ -91,20 +91,13 @@ class _FinovaAppState extends State<FinovaApp> {
   );
   bool _signedIn = false;
 
-  /// null = belum diketahui; onboarding tidak ditampilkan sampai terbaca.
-  bool? _onboardingDone;
+  /// Onboarding tampil setiap aplikasi dibuka dalam keadaan belum login,
+  /// sampai ditutup pada sesi ini. Tanpa store, onboarding dilewati.
+  late bool _onboardingDone = widget.onboardingStore == null;
 
   @override
   void initState() {
     super.initState();
-    final onboarding = widget.onboardingStore;
-    if (onboarding == null) {
-      _onboardingDone = true;
-    } else {
-      onboarding.isDone().then((done) {
-        if (mounted) setState(() => _onboardingDone = done);
-      });
-    }
     _signedIn = widget.authController.user != null;
     widget.authController.addListener(_onAuthChanged);
     _company.addListener(_bindApprovalUpdates);
@@ -150,7 +143,7 @@ class _FinovaAppState extends State<FinovaApp> {
         listenable: widget.authController,
         builder: (context, _) {
           final show =
-              _onboardingDone == false &&
+              !_onboardingDone &&
               widget.authController.phase == AuthPhase.signedOut;
           return Stack(
             fit: StackFit.expand,

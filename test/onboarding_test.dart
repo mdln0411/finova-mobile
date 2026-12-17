@@ -52,7 +52,7 @@ void main() {
     expect(done(), isTrue);
   });
 
-  testWidgets('Di aplikasi: tampil sekali sebelum login, lalu diingat', (
+  testWidgets('Di aplikasi: tampil sebelum login, Lewati membuka login', (
     tester,
   ) async {
     final store = MemoryOnboardingStore();
@@ -75,6 +75,24 @@ void main() {
     expect(find.byType(OnboardingPage), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
     expect(store.done, isTrue);
+  });
+
+  testWidgets('Di aplikasi: tetap tampil saat dibuka ulang sebelum login', (
+    tester,
+  ) async {
+    final store = MemoryOnboardingStore(done: true);
+    final auth = await readyAuth(repository: FakeAuthRepository());
+    await tester.pumpWidget(
+      FinovaApp(
+        authController: auth,
+        companyRepository: FakeCompanyRepository(),
+        onboardingStore: store,
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await settle(tester);
+    }
+    expect(find.byType(OnboardingPage), findsOneWidget);
   });
 
   testWidgets('Di aplikasi: Lanjut lalu Mulai sekarang membuka login', (

@@ -10,6 +10,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../transactions/presentation/widgets/bill_payment_tile.dart';
+import '../../transactions/presentation/widgets/receipt_viewer.dart';
 import '../../chart_of_accounts/domain/chart_account.dart';
 import '../../chart_of_accounts/domain/default_chart_of_accounts.dart';
 import '../../company/domain/company.dart';
@@ -183,6 +184,19 @@ class ReceivableDetailPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (currentReceivable.hasReceipt) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const ValueKey('receivable-receipt'),
+                  onPressed: () => showReceiptDialog(
+                    context,
+                    () => controller.loadReceipt(currentReceivable),
+                    title: 'Foto nota piutang',
+                  ),
+                  icon: const Icon(AppIcons.receipt),
+                  label: const Text('Lihat foto nota'),
+                ),
+              ],
               if (controller.isManager && currentReceivable.isPending) ...[
                 const SizedBox(height: 12),
                 Wrap(

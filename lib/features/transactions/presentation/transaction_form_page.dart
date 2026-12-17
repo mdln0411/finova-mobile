@@ -11,6 +11,7 @@ import '../../../core/widgets/motion.dart';
 import '../../ai_assist/application/transaction_ai_assist.dart';
 import '../../ai_assist/data/receipt_text_reader.dart';
 import '../../ai_assist/domain/category_classifier.dart';
+import '../../ai_assist/domain/payment_method.dart';
 import '../../ai_assist/domain/receipt_direction.dart';
 import '../../ai_assist/domain/receipt_parser.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
@@ -108,6 +109,9 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   /// Tebakan jenis transaksi dari struk terakhir.
   ReceiptDirection? _direction;
+
+  /// Cara bayar menurut struk terakhir (tunai, bank, atau e-wallet).
+  PaymentMethod? _payment;
 
   /// Kategori hanya diisi otomatis bila AI cukup yakin; di bawah ini
   /// pengguna cukup melihat chip saran.
@@ -249,6 +253,11 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           filled.add('tanggal');
         }
         _parsed = parsed;
+        _payment = PaymentMethod.detect(text);
+        if (_cash == null && _receiptCashAccount != null) {
+          _cash = _receiptCashAccount!.code;
+          filled.add('akun ${_payment!.kind.label}');
+        }
         if (_description.text.trim().isEmpty && _fillDescription(parsed)) {
           filled.add('keterangan');
         }
@@ -285,6 +294,17 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     return typed == null || typed == amount ? null : amount;
   }
 
+  /// Akun Kas/Bank yang cocok dengan cara bayar di struk; null bila cara
+  /// bayar tidak terbaca atau tidak ada akun yang cocok.
+  ChartAccount? get _receiptCashAccount =>
+      _payment?.pickAccount(_cashAccounts);
+
+  /// Akun dari struk yang berbeda dari akun terpilih.
+  ChartAccount? get _receiptCashHint {
+    final account = _receiptCashAccount;
+    return account == null || account.code == _cash ? null : account;
+  }
+
   /// Tanggal struk yang berbeda dari tanggal terpilih.
   DateTime? get _receiptDate {
     final date = _parsed?.date;
@@ -314,6 +334,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       if (_receiptAmount != null) 'nominal',
       if (_receiptDate != null) 'tanggal',
       if (_receiptCounterparty != null) 'pihak transaksi',
+      if (_receiptCashHint != null) 'akun Kas/Bank',
     ];
     final parts = <String>[
       if (filled.isNotEmpty) 'AI mengisi ${filled.join(', ')} dari struk.',
@@ -396,6 +417,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     _receipt = null;
     _parsed = null;
     _direction = null;
+    _payment = null;
     _ocrText = '';
     _aiNotice = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
@@ -579,12 +601,22 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                   ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  key: const ValueKey('cash'),
+                  // Key ikut nilai agar akun yang dipilih dari struk tampil.
+                  key: ValueKey('cash-$_cash'),
                   initialValue: _cashAccounts.any((a) => a.code == _cash)
                       ? _cash
                       : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Akun Kas/Bank'),
+                  decoration: InputDecoration(
+                    labelText: 'Akun Kas/Bank',
+                    helperText:
+                        _payment != null &&
+                            _cash != null &&
+                            _cash == _receiptCashAccount?.code
+                        ? 'Sesuai struk: dibayar ${_payment!.kind.label} '
+                              '("${_payment!.evidence}").'
+                        : null,
+                  ),
                   items: [
                     for (final account in _cashAccounts)
                       DropdownMenuItem(
@@ -596,6 +628,16 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                       ? null
                       : (value) => setState(() => _cash = value),
                 ),
+                if (_receiptCashHint case final suggested?)
+                  _ReceiptHint(
+                    key: const ValueKey('receipt-hint-cash'),
+                    value:
+                        '${_payment!.kind.label} → ${suggested.code} · '
+                        '${suggested.name}',
+                    onApply: busy
+                        ? null
+                        : () => setState(() => _cash = suggested.code),
+                  ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   // Key ikut nilai agar pilihan dari chip/AI tampil di field.

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../company/domain/company.dart';
 import '../../transactions/domain/finance_transaction.dart';
+import '../../transactions/domain/transaction_receipt.dart';
 import '../domain/payable.dart';
 import '../domain/payable_status.dart';
 import '../domain/payables_repository.dart';
@@ -148,17 +149,27 @@ class PayablesController extends ChangeNotifier {
     }
   }
 
-  Future<bool> create(Payable payable) => _run(
-    () => repository.create(companyId, payable),
+  Future<bool> create(Payable payable, {ReceiptImage? receipt}) => _run(
+    () => repository.create(companyId, payable, receipt: receipt),
     'Utang diajukan dan menunggu persetujuan Manager.',
   );
 
-  Future<bool> update(Payable existing, Payable payable) {
+  Future<bool> update(
+    Payable existing,
+    Payable payable, {
+    ReceiptImage? receipt,
+    bool removeReceipt = false,
+  }) {
     if (!existing.canModify(userId) || existing.id != payable.id) {
       return _denied();
     }
     return _run(
-      () => repository.update(companyId, payable),
+      () => repository.update(
+        companyId,
+        payable,
+        receipt: receipt,
+        removeReceipt: removeReceipt && existing.hasReceipt,
+      ),
       'Utang diperbarui.',
     );
   }
@@ -166,9 +177,23 @@ class PayablesController extends ChangeNotifier {
   Future<bool> delete(Payable payable) {
     if (!payable.canModify(userId)) return _denied();
     return _run(
-      () => repository.delete(companyId, payable.id),
+      () => repository.delete(
+        companyId,
+        payable.id,
+        hasReceipt: payable.hasReceipt,
+      ),
       'Utang dihapus.',
     );
+  }
+
+  /// Foto nota utang; galat dibiarkan naik agar UI dapat menampilkannya.
+  Future<ReceiptImage?> loadReceipt(Payable payable) async {
+    if (!payable.hasReceipt) return null;
+    try {
+      return await repository.fetchReceipt(companyId, payable.id);
+    } catch (error) {
+      throw PayableFailure(_message(error));
+    }
   }
 
   Future<bool> approve(Payable payable) {

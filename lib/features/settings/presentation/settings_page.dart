@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/list_section.dart';
@@ -9,7 +8,6 @@ import '../../auth/application/auth_controller.dart';
 import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../company/application/company_controller.dart';
 import '../../company/domain/company.dart';
-import '../../company/presentation/company_form_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -57,13 +55,12 @@ class SettingsPage extends StatelessWidget {
     listenable: Listenable.merge([auth, ?companyController]),
     builder: (context, _) {
       final current = companyController?.context ?? company;
-      final isManager = current.role == CompanyRole.manager;
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
           const PageHeader(
             title: 'Pengaturan',
-            subtitle: 'Akun, perusahaan, dan bantuan Finova.',
+            subtitle: 'Akun dan bantuan Finova.',
             icon: Icons.tune_rounded,
             color: AppColors.purple,
           ),
@@ -77,59 +74,6 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const SectionLabel('Perusahaan'),
-          ListGroup(
-            children: [
-              NavRow(
-                key: const ValueKey('settings-company-profile'),
-                icon: Icons.apartment_rounded,
-                title: 'Profil perusahaan',
-                subtitle: current.company.name,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CompanyLogo.of(current.company, size: 32),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.muted,
-                    ),
-                  ],
-                ),
-                onTap: () => context.push('/company/profile'),
-              ),
-              if (isManager)
-                NavRow(
-                  key: const ValueKey('settings-invite'),
-                  icon: Icons.group_add_rounded,
-                  color: AppColors.mint,
-                  title: 'Undang tim Finance',
-                  subtitle: 'Kirim undangan dan kelola anggota.',
-                  onTap: () => context.push('/company/invitations'),
-                ),
-              NavRow(
-                icon: Icons.account_balance_wallet_rounded,
-                color: AppColors.sky,
-                title: 'Rekening Kas & Bank',
-                subtitle: 'Saldo tiap rekening dan e-wallet.',
-                onTap: () => context.push('/accounts'),
-              ),
-              NavRow(
-                icon: Icons.account_tree_rounded,
-                color: AppColors.orange,
-                title: 'Kategori akun',
-                subtitle: 'Bagan akun untuk pengelompokan transaksi.',
-                onTap: () => context.push('/categories'),
-              ),
-              NavRow(
-                icon: Icons.hub_rounded,
-                color: AppColors.purple,
-                title: 'Cost center',
-                subtitle: 'Divisi, proyek, atau cabang.',
-                onTap: () => context.push('/cost-centers'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
           const SectionLabel('Bantuan'),
           ListGroup(
             children: [
