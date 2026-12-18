@@ -9,6 +9,7 @@ import '../application/company_controller.dart';
 import '../domain/company.dart';
 import '../../../core/widgets/squircle_icon_badge.dart';
 
+// Halaman undangan & anggota tim: Manager mengundang lewat email dan mengatur status anggota.
 class CompanyInvitationsPage extends StatefulWidget {
   const CompanyInvitationsPage({
     super.key,
@@ -25,6 +26,7 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   String? _notice;
+  // Muat daftar undangan dan anggota saat halaman dibuka.
   @override
   void initState() {
     super.initState();
@@ -39,6 +41,7 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
     super.dispose();
   }
 
+  // Tampilan: form undang email, daftar undangan, dan daftar anggota.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -222,6 +225,7 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
     },
   );
 
+  // Aktifkan/nonaktifkan anggota; minta konfirmasi dulu sebelum menonaktifkan.
   Future<void> _toggle(CompanyMember member) async {
     final name = member.email ?? 'anggota ini';
     if (member.active) {
@@ -261,6 +265,7 @@ class _CompanyInvitationsPageState extends State<CompanyInvitationsPage> {
   }
 }
 
+// Kartu satu anggota: nama, email, peran, dan tombol aktif/nonaktif.
 class _MemberCard extends StatelessWidget {
   const _MemberCard({required this.member, required this.onToggle});
   final CompanyMember member;

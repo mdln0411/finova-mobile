@@ -52,6 +52,7 @@ class TransactionFormPage extends StatefulWidget {
   State<TransactionFormPage> createState() => _TransactionFormPageState();
 }
 
+// State form transaksi: menyimpan isian kolom, foto struk, hasil OCR, dan saran kategori dari AI.
 class _TransactionFormPageState extends State<TransactionFormPage> {
   late final _id = widget.existing?.id ?? widget.controller.newTransactionId();
   late TransactionType _type = widget.existing?.type ?? TransactionType.expense;
@@ -125,8 +126,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       .where((c) => c.isActive || c.id == widget.existing?.costCenterId)
       .toList();
 
+  // True jika transaksi ini adalah penerimaan pembayaran piutang (kategorinya dikunci ke akun Piutang).
   bool get _isReceivablePayment => widget.existing?.receivableId != null;
 
+  // Pilihan akun kas/bank aktif, dan pilihan kategori yang sesuai jenis transaksi (pemasukan/pengeluaran).
   List<ChartAccount> get _cashAccounts =>
       widget.accounts.where((a) => isCashBankAccount(a) && a.isActive).toList();
   List<ChartAccount> get _categories => widget.accounts
@@ -140,6 +143,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       )
       .toList();
 
+  // Bersihkan semua TextEditingController.
   @override
   void dispose() {
     _amount.dispose();
@@ -148,6 +152,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     super.dispose();
   }
 
+  // Pilih tanggal transaksi; tandai bahwa tanggal dipilih manual.
   Future<void> _pickDate() async {
     final today = dateOnly(DateTime.now());
     final first = dateOnly(widget.bookkeepingStartDate);
@@ -165,6 +170,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  // Ambil foto struk (diperkecil & dikompres), validasi ukurannya, lalu jalankan OCR.
   Future<void> _pickReceipt(ImageSource source) async {
     setState(() => _picking = true);
     try {
@@ -198,6 +204,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  // Saran kategori dari classifier berdasarkan keterangan, pihak transaksi, dan teks OCR.
   List<CategorySuggestion> get _suggestions => _isReceivablePayment
       ? const []
       : _classifier.suggest(
@@ -205,6 +212,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           _categories,
         );
 
+  // Validasi tanggal: tidak boleh di masa depan dan tidak sebelum tanggal mulai pembukuan.
   bool _dateAllowed(DateTime date) =>
       !date.isAfter(dateOnly(DateTime.now())) &&
       !date.isBefore(dateOnly(widget.bookkeepingStartDate));
@@ -278,6 +286,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  // True jika jenis transaksi yang dipilih adalah pemasukan.
   bool get _isIncome => _type == TransactionType.income;
 
   /// Jenis menurut struk yang berbeda dari jenis terpilih.
@@ -296,8 +305,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   /// Akun Kas/Bank yang cocok dengan cara bayar di struk; null bila cara
   /// bayar tidak terbaca atau tidak ada akun yang cocok.
-  ChartAccount? get _receiptCashAccount =>
-      _payment?.pickAccount(_cashAccounts);
+  ChartAccount? get _receiptCashAccount => _payment?.pickAccount(_cashAccounts);
 
   /// Akun dari struk yang berbeda dari akun terpilih.
   ChartAccount? get _receiptCashHint {
@@ -357,6 +365,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     return '${parts.join(' ')} Periksa kembali sebelum mengajukan.';
   }
 
+  // Ubah huruf pertama menjadi kapital.
   static String _capitalize(String text) =>
       text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 
@@ -413,6 +422,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     _fillCategory();
   });
 
+  // Hapus foto struk beserta hasil OCR-nya.
   void _clearReceipt() => setState(() {
     _receipt = null;
     _parsed = null;
@@ -423,6 +433,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
   });
 
+  // Simpan: susun TransactionDraft, validasi (nominal, tanggal, akun), lalu simpan dengan status pending menunggu approval.
   Future<void> _submit() async {
     final draft = TransactionDraft(
       type: _type,
@@ -461,6 +472,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
+  // Susunan form: jenis transaksi, foto struk, nominal, tanggal, keterangan, akun kas/bank, kategori, cost center, tombol simpan.
   @override
   Widget build(BuildContext context) {
     final amount = int.tryParse(_amount.text);

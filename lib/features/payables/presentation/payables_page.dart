@@ -21,6 +21,7 @@ import 'payable_detail_page.dart';
 import 'payable_form_page.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Halaman daftar utang (tagihan dari pemasok).
 class PayablesPage extends StatefulWidget {
   const PayablesPage({
     super.key,
@@ -41,6 +42,7 @@ class PayablesPage extends StatefulWidget {
   State<PayablesPage> createState() => _PayablesPageState();
 }
 
+// State daftar utang; data utang dan pembayarannya diambil dari PayablesController.
 class _PayablesPageState extends State<PayablesPage> {
   late final _controller = PayablesController(
     widget.repository,
@@ -61,9 +63,11 @@ class _PayablesPageState extends State<PayablesPage> {
     super.dispose();
   }
 
+  // Status pelunasan satu utang (total terbayar & sisa) dihitung dari pembayaran yang tercatat.
   BillSettlement _settlement(Payable payable) =>
       payable.settlement(_controller.payments);
 
+  // Buka form tambah/edit utang.
   Future<void> _openForm([Payable? existing]) async {
     _controller.clearMessages();
     await Navigator.of(context).push<bool>(
@@ -83,6 +87,7 @@ class _PayablesPageState extends State<PayablesPage> {
     );
   }
 
+  // Buka halaman detail utang.
   Future<void> _openDetail(Payable payable) async {
     _controller.clearMessages();
     await Navigator.of(context).push<void>(
@@ -98,6 +103,7 @@ class _PayablesPageState extends State<PayablesPage> {
     );
   }
 
+  // Hapus utang setelah pengguna mengonfirmasi.
   Future<void> _delete(Payable payable) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -119,6 +125,7 @@ class _PayablesPageState extends State<PayablesPage> {
     if (confirmed == true) await _controller.delete(payable);
   }
 
+  // Helper membuat satu kelompok daftar (judul + kartu-kartu utang).
   Widget _section(
     String title,
     List<Payable> items, {
@@ -139,6 +146,7 @@ class _PayablesPageState extends State<PayablesPage> {
     ],
   );
 
+  // Kartu satu utang beserta tombol Edit/Hapus.
   Widget _payableCard(Payable payable) {
     final settlement = _settlement(payable);
     final canEdit = payable.canModify(widget.userId);
@@ -169,6 +177,7 @@ class _PayablesPageState extends State<PayablesPage> {
     );
   }
 
+  // Mengelompokkan utang: total belum lunas, terlambat, jatuh tempo 7 hari, lalu semua utang.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_controller, _accounts]),
@@ -271,4 +280,5 @@ class _PayablesPageState extends State<PayablesPage> {
   );
 }
 
+// Warna aksen modul utang (oranye).
 const _accent = AppColors.orange;

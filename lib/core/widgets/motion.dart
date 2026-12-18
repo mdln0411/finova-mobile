@@ -30,6 +30,7 @@ class FadeSlideIn extends StatefulWidget {
   State<FadeSlideIn> createState() => _FadeSlideInState();
 }
 
+// State animasi FadeSlideIn: opacity dan posisi dihitung dari satu controller.
 class _FadeSlideInState extends State<FadeSlideIn>
     with SingleTickerProviderStateMixin {
   // Jeda dimasukkan ke durasi lewat Interval, jadi tidak ada Timer terpisah.
@@ -92,6 +93,7 @@ class Bouncy extends StatefulWidget {
   State<Bouncy> createState() => _BouncyState();
 }
 
+// _pressed menandai sedang ditekan; dipakai untuk mengecilkan skala widget.
 class _BouncyState extends State<Bouncy> {
   bool _pressed = false;
 
@@ -210,6 +212,7 @@ class _FinovaMascotState extends State<FinovaMascot>
   );
 }
 
+// Painter yang menggambar maskot Novi langsung di Canvas (lingkaran, mata, senyum, tangan).
 class _MascotPainter extends CustomPainter {
   _MascotPainter(this.t);
 

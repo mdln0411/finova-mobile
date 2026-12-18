@@ -8,6 +8,10 @@ class ApprovalUpdate {
   final FinanceTransaction transaction;
 
   String get id => transaction.id;
+
+  /// Kunci satu kabar: transaksi + waktunya. Kabar baru atas transaksi yang
+  /// sama (mis. menunggu → disetujui) punya kunci berbeda.
+  String get noticeKey => '$id@${at.millisecondsSinceEpoch}';
   bool get approved => transaction.status == TransactionStatus.approved;
 
   /// Transaksi baru yang menunggu persetujuan (kabar untuk Manager).
@@ -70,15 +74,27 @@ abstract interface class ApprovalAlerts {
 abstract interface class NoticeStore {
   Future<DateTime?> read(String key);
   Future<void> write(String key, DateTime value);
+
+  /// Kumpulan [ApprovalUpdate.noticeKey] yang dihapus dari kotak masuk.
+  Future<Set<String>> readKeys(String key);
+  Future<void> writeKeys(String key, Set<String> values);
 }
 
 /// Penyimpanan di memori, untuk test dan bila penyimpanan perangkat gagal.
 class MemoryNoticeStore implements NoticeStore {
   final _values = <String, DateTime>{};
+  final _keys = <String, Set<String>>{};
 
   @override
   Future<DateTime?> read(String key) async => _values[key];
 
   @override
   Future<void> write(String key, DateTime value) async => _values[key] = value;
+
+  @override
+  Future<Set<String>> readKeys(String key) async => {...?_keys[key]};
+
+  @override
+  Future<void> writeKeys(String key, Set<String> values) async =>
+      _keys[key] = {...values};
 }

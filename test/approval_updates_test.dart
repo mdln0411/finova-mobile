@@ -216,6 +216,44 @@ void main() {
       expect(c.unreadCount, 1);
     });
 
+    test('hapus kabar: hilang, tetap terhapus setelah dibuka lagi', () async {
+      await store.write('approval_read:finance-1:c', t0);
+      await store.write('approval_alerted:finance-1:c', t0);
+      repo.items = [
+        decided('x', at: t0.add(const Duration(hours: 2))),
+        decided('y', at: t0.add(const Duration(hours: 1)), approved: false),
+      ];
+      final c = create()..bind(companyId: 'c', userId: 'finance-1');
+      await pumpEventQueue();
+      expect(c.unreadCount, 2);
+
+      await c.dismiss(c.updates.first);
+      expect(c.updates.map((u) => u.id), ['y']);
+      expect(c.unreadCount, 1, reason: 'kabar terhapus tidak dihitung');
+      // Transaksinya tidak ikut berubah.
+      expect(repo.items.map((t) => t.id), containsAll(['x', 'y']));
+
+      final again = create()..bind(companyId: 'c', userId: 'finance-1');
+      await pumpEventQueue();
+      expect(again.updates.map((u) => u.id), ['y']);
+
+      // Pengguna lain di perangkat yang sama tidak terpengaruh.
+      final other = create()..bind(companyId: 'c', userId: 'finance-2');
+      await pumpEventQueue();
+      expect(other.updates, isEmpty);
+    });
+
+    test('kabar baru atas transaksi yang sama tetap muncul', () {
+      final pending = ApprovalUpdate(
+        sampleTransaction(id: 'p', createdBy: 'finance-1'),
+      );
+      final approved = ApprovalUpdate(
+        decided('p', at: t0.add(const Duration(hours: 3))),
+      );
+      expect(pending.id, approved.id);
+      expect(pending.noticeKey, isNot(approved.noticeKey));
+    });
+
     test('keluar akun atau pindah perusahaan mengosongkan kabar', () async {
       await store.write('approval_read:finance-1:c', t0);
       await store.write('approval_alerted:finance-1:c', t0);
@@ -318,6 +356,27 @@ void main() {
       expect(find.byKey(const ValueKey('notice-new-ok')), findsOneWidget);
       expect(find.byKey(const ValueKey('notice-new-no')), findsOneWidget);
       expect(controller.unreadCount, 0);
+    });
+
+    testWidgets('kotak masuk: geser untuk menghapus kabar', (tester) async {
+      await tester.runAsync(seed);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: NotificationsPage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Geser notifikasi'), findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('notice-ok')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Transaksi disetujui'), findsNothing);
+      expect(find.text('Transaksi ditolak'), findsOneWidget);
+      expect(controller.updates.map((u) => u.id), ['no']);
     });
 
     testWidgets('kotak masuk kosong', (tester) async {

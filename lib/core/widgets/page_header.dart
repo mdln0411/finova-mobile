@@ -164,6 +164,7 @@ class EmptyState extends StatelessWidget {
 Duration staggerDelay(int index) =>
     Duration(milliseconds: 60 * (index < 8 ? index : 8));
 
+// Lingkaran transparan sebagai hiasan latar di header.
 class _Blob extends StatelessWidget {
   const _Blob({required this.size, required this.color});
   final double size;

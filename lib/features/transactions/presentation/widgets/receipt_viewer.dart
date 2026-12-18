@@ -27,6 +27,7 @@ class _ReceiptDialogBody extends StatefulWidget {
   State<_ReceiptDialogBody> createState() => _ReceiptDialogBodyState();
 }
 
+// Isi dialog: FutureBuilder memuat foto, menampilkan loading, error, atau gambarnya.
 class _ReceiptDialogBodyState extends State<_ReceiptDialogBody> {
   late final Future<ReceiptImage?> _future = widget.load();
 

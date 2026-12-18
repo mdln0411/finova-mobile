@@ -7,6 +7,7 @@ import '../../domain/dashboard_snapshot.dart';
 import '../../../../core/widgets/squircle_icon_badge.dart';
 import '../../../../core/constants/app_icons.dart';
 
+// Baris satu transaksi terbaru di beranda: ikon, deskripsi, tanggal, dan nominal.
 class RecentTransactionTile extends StatelessWidget {
   const RecentTransactionTile({super.key, required this.transaction});
   final RecentTransaction transaction;

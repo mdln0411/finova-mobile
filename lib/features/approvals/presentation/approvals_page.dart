@@ -38,6 +38,7 @@ class ApprovalsPage extends StatefulWidget {
   State<ApprovalsPage> createState() => _ApprovalsPageState();
 }
 
+// State halaman persetujuan; memuat transaksi pending dan daftar cost center.
 class _ApprovalsPageState extends State<ApprovalsPage> {
   late final _controller = TransactionsController(
     widget.repository,
@@ -54,6 +55,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   List<CostCenter> _costCenters = const [];
   StreamSubscription<List<CostCenter>>? _ccSubscription;
 
+  // Mulai berlangganan (stream) data cost center dari database.
   @override
   void initState() {
     super.initState();
@@ -70,6 +72,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       ? null
       : _costCenters.where((c) => c.id == id).firstOrNull?.name;
 
+  // Membuka foto struk/nota transaksi.
   void _viewReceipt(FinanceTransaction tx) =>
       showReceiptDialog(context, () => _controller.loadReceipt(tx));
 
@@ -86,6 +89,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     return account == null ? code : '${account.code} · ${account.name}';
   }
 
+  // Tolak: minta alasan lewat dialog, lalu kirim penolakan ke controller.
   Future<void> _reject(FinanceTransaction tx) async {
     final reason = await showDialog<String>(
       context: context,
@@ -103,22 +107,34 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     }
   }
 
+  // Setujui transaksi; tampilkan toast sukses atau pesan error.
   Future<void> _approve(FinanceTransaction tx) async {
     final ok = await _controller.approve(tx);
-    if (ok && mounted) {
+    if (!mounted) return;
+    if (ok) {
       showStatusToast(
         context,
         title: 'Transaksi disetujui',
         message: '${_summary(tx)} sudah masuk saldo dan laporan.',
       );
+    } else if (_controller.actionError != null) {
+      showStatusToast(
+        context,
+        success: false,
+        icon: Icons.account_balance_wallet_rounded,
+        title: 'Belum dapat disetujui',
+        message: _controller.actionError!,
+      );
     }
   }
 
+  // Ringkasan transaksi untuk pesan toast, mis. "Beli ATK" (-Rp50.000).
   String _summary(FinanceTransaction tx) {
     final sign = tx.type == TransactionType.income ? '+' : '-';
     return '"${tx.description}" ($sign${formatRupiah(tx.amount)})';
   }
 
+  // Daftar transaksi pending: loading -> error -> kosong -> kartu transaksi dengan tombol Setujui/Tolak (khusus Manager).
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_controller, _accounts]),
@@ -207,6 +223,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   );
 }
 
+// Dialog isian alasan penolakan (wajib diisi).
 class _RejectDialog extends StatefulWidget {
   const _RejectDialog();
   @override

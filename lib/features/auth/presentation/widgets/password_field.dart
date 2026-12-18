@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+// Kolom password dengan tombol mata untuk menampilkan/menyembunyikan isi.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
@@ -24,6 +25,7 @@ class PasswordField extends StatefulWidget {
 }
 
 class _PasswordFieldState extends State<PasswordField> {
+  // _obscure = true artinya teks password disembunyikan.
   bool _obscure = true;
   @override
   Widget build(BuildContext context) => TextFormField(

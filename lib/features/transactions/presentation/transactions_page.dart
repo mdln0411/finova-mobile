@@ -21,6 +21,7 @@ import 'widgets/receipt_viewer.dart';
 import 'widgets/transaction_tile.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Halaman daftar transaksi pemasukan dan pengeluaran.
 class TransactionsPage extends StatefulWidget {
   const TransactionsPage({
     super.key,
@@ -39,6 +40,7 @@ class TransactionsPage extends StatefulWidget {
   State<TransactionsPage> createState() => _TransactionsPageState();
 }
 
+// State daftar transaksi; data dari TransactionsController dan daftar akun.
 class _TransactionsPageState extends State<TransactionsPage> {
   late final _controller = TransactionsController(
     widget.repository,
@@ -55,6 +57,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   List<CostCenter> _costCenters = const [];
   StreamSubscription<List<CostCenter>>? _ccSubscription;
 
+  // Mulai berlangganan (stream) data cost center.
   @override
   void initState() {
     super.initState();
@@ -71,6 +74,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       ? null
       : _costCenters.where((c) => c.id == id).firstOrNull?.name;
 
+  // Membuka foto struk transaksi.
   void _viewReceipt(FinanceTransaction tx) =>
       showReceiptDialog(context, () => _controller.loadReceipt(tx));
 
@@ -82,11 +86,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
     super.dispose();
   }
 
+  // Cari nama akun dari kodenya untuk ditampilkan di kartu transaksi.
   String _accountName(String code) {
     final account = _accounts.accounts.where((a) => a.code == code).firstOrNull;
     return account == null ? code : '${account.code} · ${account.name}';
   }
 
+  // Buka form tambah/edit transaksi, lalu tampilkan toast setelah tersimpan.
   Future<void> _openForm([FinanceTransaction? existing]) async {
     _controller.clearMessages();
     final saved = await Navigator.of(context).push<bool>(
@@ -121,6 +127,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
+  // Konfirmasi lalu hapus transaksi.
   Future<void> _confirmDelete(FinanceTransaction tx) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -142,6 +149,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     if (ok == true) await _controller.delete(tx);
   }
 
+  // Tombol Edit/Hapus hanya untuk pembuat transaksi selama masih bisa diubah (masih pending dan sudah tersinkron ke server).
   Widget? _ownerActions(FinanceTransaction tx) {
     if (!tx.canModify(widget.userId)) return null;
     return Wrap(
@@ -163,6 +171,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
+  // Tampilan: tombol tambah, lalu loading / error / kosong / daftar transaksi.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_controller, _accounts]),

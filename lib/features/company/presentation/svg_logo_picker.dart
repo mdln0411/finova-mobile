@@ -8,6 +8,7 @@ import '../domain/company.dart';
 /// Keduanya null berarti pengguna membatalkan.
 typedef SvgLogoPick = ({String? svg, String? error});
 
+// Buka pemilih file, baca file SVG, lalu validasi isinya.
 Future<SvgLogoPick> pickSvgLogo() async {
   try {
     final file = await FilePicker.pickFile(

@@ -18,6 +18,7 @@ class OnboardingPage extends StatefulWidget {
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
+// State onboarding: PageController untuk geser halaman dan AnimationController untuk hiasan bergerak.
 class _OnboardingPageState extends State<OnboardingPage>
     with SingleTickerProviderStateMixin {
   static const _pageCount = 2;
@@ -31,6 +32,7 @@ class _OnboardingPageState extends State<OnboardingPage>
   );
   int _page = 0;
 
+  // Animasi hiasan hanya berjalan jika pengguna tidak mematikan animasi.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -50,6 +52,7 @@ class _OnboardingPageState extends State<OnboardingPage>
 
   bool get _isLast => _page == _pageCount - 1;
 
+  // Tombol Lanjut: pindah ke halaman berikutnya, atau selesai jika sudah di halaman terakhir.
   void _next() {
     HapticFeedback.selectionClick();
     if (_isLast) {
@@ -62,6 +65,7 @@ class _OnboardingPageState extends State<OnboardingPage>
     );
   }
 
+  // Susunan: latar animasi, logo + tombol Lewati, PageView dua slide, titik indikator, dan tombol Lanjut/Mulai.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
@@ -217,6 +221,7 @@ class _OnboardingSlide extends StatelessWidget {
     ),
   );
 
+  // Judul dan deskripsi slide.
   List<Widget> _text() => [
     FadeSlideIn(
       delay: const Duration(milliseconds: 120),
@@ -616,6 +621,7 @@ class _ScanCard extends StatelessWidget {
   );
 }
 
+// Gambar struk mini dengan garis pindai yang bergerak naik-turun.
 class _MiniReceipt extends StatelessWidget {
   const _MiniReceipt({required this.width, required this.animation});
   final double width;
@@ -686,6 +692,7 @@ class _MiniReceipt extends StatelessWidget {
   }
 }
 
+// Satu isian tiruan (label + nilai) di kartu hasil OCR.
 class _Field extends StatelessWidget {
   const _Field({required this.label, required this.value, this.strong = false});
   final String label;
@@ -749,6 +756,7 @@ class _Floaty extends StatelessWidget {
   );
 }
 
+// Lencana kecil berikon sebagai hiasan ilustrasi.
 class _Badge extends StatelessWidget {
   const _Badge({required this.icon, required this.label, required this.color});
   final IconData icon;
@@ -785,6 +793,7 @@ class _Badge extends StatelessWidget {
   );
 }
 
+// Gelembung ucapan Novi.
 class _SpeechBubble extends StatelessWidget {
   const _SpeechBubble({required this.text});
   final String text;
@@ -868,6 +877,7 @@ class _Twinkle extends StatelessWidget {
   );
 }
 
+// Lingkaran warna lembut sebagai hiasan.
 class _Blob extends StatelessWidget {
   const _Blob({required this.size, required this.color});
   final double size;
@@ -920,6 +930,7 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
+// Lingkaran latar yang warnanya berganti halus mengikuti slide aktif.
 class _GlowCircle extends StatelessWidget {
   const _GlowCircle({required this.color, required this.size});
   final Color color;
@@ -945,6 +956,7 @@ class _GlowCircle extends StatelessWidget {
   );
 }
 
+// Titik indikator halaman (slide ke berapa).
 class _PageDots extends StatelessWidget {
   const _PageDots({required this.count, required this.current});
   final int count;

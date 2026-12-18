@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_colors.dart';
 import '../constants/app_icons.dart';
 
+// Kerangka utama halaman setelah login: latar dekoratif + konten halaman + bottom navigation melayang.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
 
+  // Tab navigasi yang aktif ditentukan dari URL halaman saat ini (location).
   @override
   Widget build(BuildContext context) {
     final index = switch (location) {
@@ -65,6 +67,7 @@ class AppShell extends StatelessWidget {
                   animationDuration: const Duration(milliseconds: 450),
                   labelBehavior:
                       NavigationDestinationLabelBehavior.onlyShowSelected,
+                  // Saat tab diketuk, pindah halaman memakai GoRouter (context.go).
                   onDestinationSelected: (index) => context.go(
                     ['/', '/transactions', '/approvals', '/menu'][index],
                   ),

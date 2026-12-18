@@ -194,6 +194,7 @@ class BillCard extends StatelessWidget {
   );
 }
 
+// Pasangan label kecil + nilai (mis. Total / Terbayar) di dalam kartu tagihan.
 class _MiniStat extends StatelessWidget {
   const _MiniStat({required this.label, required this.value});
   final String label;

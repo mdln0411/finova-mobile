@@ -9,6 +9,7 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../../company/application/company_controller.dart';
 import '../../company/domain/company.dart';
 
+// Halaman pengaturan: kartu akun pengguna, info aplikasi, dan tombol keluar.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -22,6 +23,7 @@ class SettingsPage extends StatelessWidget {
 
   static const appVersion = '1.0.0';
 
+  // Helper menampilkan dialog berisi judul dan poin-poin informasi.
   void _showInfo(BuildContext context, String title, List<String> points) =>
       showDialog<void>(
         context: context,
@@ -50,6 +52,7 @@ class SettingsPage extends StatelessWidget {
         ),
       );
 
+  // Tampilan dibangun ulang mengikuti status AuthController (mis. saat proses keluar).
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([auth, ?companyController]),
@@ -142,6 +145,7 @@ class SettingsPage extends StatelessWidget {
   );
 }
 
+// Kartu profil pengguna: nama, email, dan peran.
 class _AccountCard extends StatelessWidget {
   const _AccountCard({
     required this.name,

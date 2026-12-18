@@ -7,6 +7,7 @@ import '../../auth/presentation/widgets/auth_layout.dart';
 import '../application/company_controller.dart';
 import '../../../core/widgets/squircle_icon_badge.dart';
 
+// Halaman awal untuk pengguna yang belum punya perusahaan: pilih buat perusahaan atau gabung lewat undangan.
 class CompanyOnboardingPage extends StatelessWidget {
   const CompanyOnboardingPage({super.key, required this.controller});
   final CompanyController controller;
@@ -89,6 +90,7 @@ class CompanyOnboardingPage extends StatelessWidget {
   );
 }
 
+// Kartu pilihan (ikon, judul, deskripsi) yang bisa diketuk.
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.color,

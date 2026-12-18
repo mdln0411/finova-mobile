@@ -34,12 +34,15 @@ class CompanyProfilePage extends StatefulWidget {
   State<CompanyProfilePage> createState() => _CompanyProfilePageState();
 }
 
+// State profil perusahaan; _picking menandai sedang memilih/mengunggah foto.
 class _CompanyProfilePageState extends State<CompanyProfilePage> {
   late final _picker = widget.picker ?? ImagePicker();
   bool _picking = false;
 
+  // Tombol ubah hanya ditampilkan untuk Manager.
   bool get _isManager => widget.company.role == CompanyRole.manager;
 
+  // Ambil foto dari kamera/galeri, perkecil, lalu simpan sebagai logo.
   Future<void> _pickPhoto(ImageSource source) async {
     setState(() => _picking = true);
     try {
@@ -65,11 +68,13 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
     }
   }
 
+  // Helper menampilkan SnackBar berisi pesan singkat.
   void _snack(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  // Bottom sheet pilihan: kamera, galeri, atau hapus foto.
   Future<void> _photoOptions() async {
     final company = widget.company.company;
     final hasLogo = company.logoImage != null || company.logoSvg != null;
@@ -121,6 +126,7 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
     }
   }
 
+  // Buka bottom sheet untuk mengedit profil perusahaan.
   Future<void> _editProfile() async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -133,6 +139,7 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
     if (saved == true) _snack('Profil perusahaan disimpan.');
   }
 
+  // Tampilan profil: header logo, info usaha, kontak, dan menu tim.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Profil perusahaan')),
@@ -235,6 +242,7 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
   );
 }
 
+// Header profil: logo perusahaan, nama, dan tombol ganti foto.
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.company,
@@ -332,6 +340,7 @@ class _ProfileHeader extends StatelessWidget {
   );
 }
 
+// Label kecil (tag), mis. jenis usaha.
 class _Tag extends StatelessWidget {
   const _Tag({required this.text, required this.color});
   final String text;
@@ -355,6 +364,7 @@ class _Tag extends StatelessWidget {
   );
 }
 
+// Bottom sheet form edit profil perusahaan.
 class _EditProfileSheet extends StatefulWidget {
   const _EditProfileSheet({required this.company, required this.controller});
   final Company company;
@@ -380,6 +390,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     super.dispose();
   }
 
+  // Validasi lalu simpan perubahan profil; tutup sheet jika berhasil.
   Future<void> _save() async {
     final update = CompanyProfileUpdate(
       name: _name.text,

@@ -12,6 +12,7 @@ import '../application/company_controller.dart';
 import '../domain/company.dart';
 import 'svg_logo_picker.dart';
 
+// Form membuat profil perusahaan baru (nama, jenis usaha, tanggal berdiri, alamat, kontak, logo).
 class CompanyFormPage extends StatefulWidget {
   const CompanyFormPage({super.key, required this.controller});
   final CompanyController controller;
@@ -20,6 +21,7 @@ class CompanyFormPage extends StatefulWidget {
 }
 
 class _CompanyFormPageState extends State<CompanyFormPage> {
+  // Controller untuk setiap kolom isian form.
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _address = TextEditingController();
@@ -38,6 +40,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     super.dispose();
   }
 
+  // Tampilkan date picker untuk memilih tanggal berdiri.
   Future<void> _pickDate() async {
     final value = await showDatePicker(
       context: context,
@@ -49,6 +52,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     if (mounted && value != null) setState(() => _date = value);
   }
 
+  // Validasi form lalu simpan perusahaan lewat CompanyController.
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -65,6 +69,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     );
   }
 
+  // Pilih file logo SVG dari perangkat.
   Future<void> _pickLogo() async {
     final result = await pickSvgLogo();
     if (!mounted || (result.svg == null && result.error == null)) return;
@@ -74,6 +79,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
     });
   }
 
+  // Susunan form; semua tombol nonaktif saat proses penyimpanan (busy).
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -245,6 +251,7 @@ class _CompanyFormPageState extends State<CompanyFormPage> {
   );
 }
 
+// Widget logo perusahaan yang bisa dipakai ulang di beberapa halaman.
 class CompanyLogo extends StatelessWidget {
   const CompanyLogo({super.key, this.svg, this.image, this.size = 40});
 
@@ -264,6 +271,7 @@ class CompanyLogo extends StatelessWidget {
   final String? image;
   final double size;
 
+  // Ubah teks base64 menjadi bytes gambar; null jika tidak valid.
   static Uint8List? _decode(String? data) {
     if (data == null) return null;
     try {

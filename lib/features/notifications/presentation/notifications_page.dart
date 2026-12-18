@@ -24,6 +24,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   /// selama halaman ini terbuka walau sudah ditandai dibaca.
   final _fresh = <String>{};
 
+  // Catat kabar yang belum dibaca, lalu dengarkan perubahan controller.
   @override
   void initState() {
     super.initState();
@@ -31,6 +32,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _onChanged();
   }
 
+  // Saat ada kabar baru, tandai sudah dibaca dan perbarui tampilan.
   void _onChanged() {
     final controller = widget.controller;
     final unread = controller.updates.where(controller.isUnread);
@@ -48,6 +50,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
+  // Daftar kabar persetujuan; tiap kartu bisa digeser untuk dihapus dan diketuk untuk membuka transaksi.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Notifikasi')),
@@ -69,24 +72,62 @@ class _NotificationsPageState extends State<NotificationsPage> {
         }
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          itemCount: updates.length,
+          // Baris pertama: petunjuk geser.
+          itemCount: updates.length + 1,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, i) => FadeSlideIn(
-            delay: staggerDelay(i.clamp(0, 6)),
-            child: _UpdateTile(
-              update: updates[i],
-              fresh: _fresh.contains(updates[i].id),
-              onTap: () => context.go(
-                updates[i].awaitingApproval ? '/approvals' : '/transactions',
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return const Text(
+                'Geser notifikasi ke kiri atau kanan untuk menghapusnya.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              );
+            }
+            final update = updates[i - 1];
+            return Dismissible(
+              key: ValueKey('dismiss-${update.noticeKey}'),
+              background: const _DeleteBackground(
+                alignment: Alignment.centerLeft,
               ),
-            ),
-          ),
+              secondaryBackground: const _DeleteBackground(
+                alignment: Alignment.centerRight,
+              ),
+              onDismissed: (_) => widget.controller.dismiss(update),
+              child: FadeSlideIn(
+                delay: staggerDelay((i - 1).clamp(0, 6)),
+                child: _UpdateTile(
+                  update: update,
+                  fresh: _fresh.contains(update.id),
+                  onTap: () => context.go(
+                    update.awaitingApproval ? '/approvals' : '/transactions',
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     ),
   );
 }
 
+/// Latar merah saat kartu notifikasi digeser untuk dihapus.
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground({required this.alignment});
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: alignment,
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    decoration: BoxDecoration(
+      color: AppColors.pink,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+  );
+}
+
+// Kartu satu kabar: status disetujui/ditolak, transaksi, dan waktu.
 class _UpdateTile extends StatelessWidget {
   const _UpdateTile({
     required this.update,

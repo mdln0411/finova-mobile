@@ -36,6 +36,7 @@ class LedgerPage extends StatefulWidget {
   State<LedgerPage> createState() => _LedgerPageState();
 }
 
+// State buku besar: memilih akun dan rentang tanggal, lalu menampilkan mutasi akun tersebut.
 class _LedgerPageState extends State<LedgerPage> {
   late final _ledger = LedgerController(
     widget.repository,
@@ -56,6 +57,7 @@ class _LedgerPageState extends State<LedgerPage> {
     super.dispose();
   }
 
+  // Pilih rentang tanggal untuk menyaring mutasi ledger.
   Future<void> _pickRange() async {
     final now = DateTime.now();
     final start = widget.company.company.bookkeepingStartDate;
@@ -81,6 +83,7 @@ class _LedgerPageState extends State<LedgerPage> {
     if (picked != null) _ledger.setRange(picked.start, picked.end);
   }
 
+  // Tampilan: pilihan akun, filter tanggal, ringkasan debit/kredit/saldo, lalu daftar mutasi.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_ledger, _accounts]),
@@ -197,6 +200,7 @@ class _LedgerPageState extends State<LedgerPage> {
   );
 }
 
+// Kartu ringkasan: saldo awal, total debit, total kredit, dan saldo akhir akun.
 class _LedgerSummary extends StatelessWidget {
   const _LedgerSummary({required this.ledger, required this.showOpening});
   final AccountLedger ledger;
@@ -258,6 +262,7 @@ class _LedgerSummary extends StatelessWidget {
   );
 }
 
+// Satu baris label + nominal di kartu ringkasan.
 class _AmountRow extends StatelessWidget {
   const _AmountRow({
     required this.label,
@@ -288,6 +293,7 @@ class _AmountRow extends StatelessWidget {
   }
 }
 
+// Baris satu mutasi ledger: tanggal, keterangan, nominal debit/kredit, dan saldo berjalan.
 class _LedgerEntryTile extends StatelessWidget {
   const _LedgerEntryTile({required this.entry});
   final LedgerEntry entry;

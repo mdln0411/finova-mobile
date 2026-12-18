@@ -117,7 +117,11 @@ class FakeReceivablesRepository implements ReceivablesRepository {
       receipts.remove(receivable.id);
     }
     _replace(
-      _copy(old, fields: receivable, hasReceipt: receipts.containsKey(receivable.id)),
+      _copy(
+        old,
+        fields: receivable,
+        hasReceipt: receipts.containsKey(receivable.id),
+      ),
     );
     _publishReceivables();
   }

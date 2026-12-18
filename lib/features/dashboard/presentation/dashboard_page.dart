@@ -63,6 +63,7 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
+// State beranda: DashboardController mengambil ledger, akun, piutang, dan utang lalu menghitung ringkasannya.
 class _DashboardPageState extends State<DashboardPage> {
   late final _controller = DashboardController(
     ledgerRepository: widget.ledgerRepository,
@@ -87,6 +88,7 @@ class _DashboardPageState extends State<DashboardPage> {
         .handleError((Object _) {});
   }();
 
+  // Membungkus pembuatan stream agar error saat membuat stream ikut tertangkap oleh handleError.
   static Stream<T> _safe<T>(Stream<T> Function() create) async* {
     yield* create();
   }
@@ -97,6 +99,7 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
+  // StreamBuilder (jumlah pending) + ListenableBuilder (data ringkasan) -> tampilan beranda dibangun ulang otomatis.
   @override
   Widget build(BuildContext context) => StreamBuilder<int>(
     stream: _pendingCount,
@@ -119,6 +122,7 @@ class _DashboardPageState extends State<DashboardPage> {
 /// Jeda muncul bertahap per bagian.
 Duration _step(int i) => Duration(milliseconds: 70 * i);
 
+// Tampilan beranda yang sebenarnya; hanya menerima data jadi (tanpa logika ambil data).
 class _DashboardView extends StatelessWidget {
   const _DashboardView({
     required this.company,
@@ -139,6 +143,7 @@ class _DashboardView extends StatelessWidget {
   final String? error;
   final VoidCallback onRetry;
 
+  // Teks keterangan: 'Memuat...' saat loading, teks asli jika data siap.
   String _caption(String ready) => loading
       ? 'Memuat data…'
       : error != null
@@ -148,6 +153,7 @@ class _DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = snapshot;
+    // narrow = layar sempit atau teks diperbesar, supaya layout disesuaikan dan tidak overflow.
     final narrow =
         MediaQuery.textScalerOf(context).scale(1) > 1.4 ||
         MediaQuery.sizeOf(context).width < 300;
@@ -438,6 +444,7 @@ class _DueReminderCard extends StatelessWidget {
   }
 }
 
+// Kartu info jumlah transaksi pending; ketuk untuk membuka halaman persetujuan.
 class _PendingNotice extends StatelessWidget {
   const _PendingNotice({required this.count, required this.isManager});
   final int count;
@@ -501,6 +508,7 @@ class _PendingNotice extends StatelessWidget {
   );
 }
 
+// Judul kecil tiap bagian di beranda.
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.title);
   final String title;
@@ -513,6 +521,7 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
+// Daftar beberapa transaksi terbaru (atau empty state jika belum ada).
 class _RecentList extends StatelessWidget {
   const _RecentList({
     required this.snapshot,
@@ -589,6 +598,7 @@ class _RecentList extends StatelessWidget {
   }
 }
 
+// Baris atas beranda: logo/nama perusahaan, lonceng notifikasi, dan tombol pengaturan.
 class _Header extends StatelessWidget {
   const _Header({required this.company, this.updates});
   final CompanyContext company;
@@ -803,6 +813,7 @@ class _Greeting extends StatelessWidget {
   }
 }
 
+// Pil kecil berisi teks, mis. peran pengguna.
 class _Pill extends StatelessWidget {
   const _Pill({required this.icon, required this.label, required this.color});
   final IconData icon;
@@ -835,6 +846,7 @@ class _Pill extends StatelessWidget {
   );
 }
 
+// Kartu utama berisi total saldo kas & bank; ketuk untuk membuka halaman insight.
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({
     required this.snapshot,
@@ -1041,6 +1053,7 @@ class _BalanceCard extends StatelessWidget {
   }
 }
 
+// Lingkaran transparan untuk hiasan kartu saldo.
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.size, required this.alpha});
   final double size;
@@ -1111,6 +1124,7 @@ class _NetFlowRow extends StatelessWidget {
   }
 }
 
+// Tombol pintasan cepat: Kas & Bank, Piutang, Utang, dan Menu.
 class _QuickActions extends StatelessWidget {
   const _QuickActions({required this.compact});
   final bool compact;
@@ -1166,6 +1180,7 @@ class _QuickActions extends StatelessWidget {
   );
 }
 
+// Satu tombol pintasan: ikon berwarna + label.
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.label,

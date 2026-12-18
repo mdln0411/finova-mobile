@@ -21,6 +21,7 @@ import '../domain/receivable.dart';
 import '../domain/receivable_status.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Halaman detail satu piutang: info tagihan, riwayat penerimaan, dan tombol aksi.
 class ReceivableDetailPage extends StatelessWidget {
   const ReceivableDetailPage({
     super.key,
@@ -37,6 +38,7 @@ class ReceivableDetailPage extends StatelessWidget {
   final Company company;
   final List<ChartAccount> accounts;
 
+  // Cek akun Piutang Usaha tersedia; tanpa akun ini piutang tidak bisa disetujui.
   bool get _hasReceivableAccount => accounts.any(
     (account) =>
         account.code == receivableAccountCode &&
@@ -44,9 +46,11 @@ class ReceivableDetailPage extends StatelessWidget {
         account.isPosting &&
         account.isActive,
   );
+  // Cek ada akun kas/bank aktif untuk mencatat penerimaan.
   bool get _hasCashAccount =>
       accounts.any((account) => isCashBankAccount(account) && account.isActive);
 
+  // Manager menolak piutang dengan alasan.
   Future<void> _reject(
     BuildContext context,
     Receivable currentReceivable,
@@ -78,6 +82,7 @@ class ReceivableDetailPage extends StatelessWidget {
     if (result != null) await controller.reject(currentReceivable, result);
   }
 
+  // Buka dialog catat penerimaan pembayaran piutang.
   Future<void> _recordPayment(
     BuildContext context,
     Receivable currentReceivable,
@@ -104,6 +109,7 @@ class ReceivableDetailPage extends StatelessWidget {
     }
   }
 
+  // Tampilan detail: kartu sisa tagihan, rincian, foto nota, tombol setujui/tolak, dan riwayat pembayaran.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Detail piutang')),
@@ -280,6 +286,7 @@ class ReceivableDetailPage extends StatelessWidget {
   );
 }
 
+// Dialog mencatat penerimaan piutang (nominal + akun kas/bank).
 class _RecordPaymentDialog extends StatefulWidget {
   const _RecordPaymentDialog({
     required this.receivable,
@@ -310,6 +317,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
   String? _error;
   bool _busy = false;
 
+  // Sisa yang masih bisa diterima = sisa piutang dikurangi pembayaran yang masih pending (mencegah catat ganda).
   int get _available {
     final available =
         widget.remaining -
@@ -331,6 +339,7 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
     super.dispose();
   }
 
+  // Validasi nominal, lalu buat transaksi pemasukan pending yang menunggu persetujuan Manager.
   Future<void> _submit() async {
     final amount = int.tryParse(_amount.text) ?? 0;
     if (amount <= 0) {

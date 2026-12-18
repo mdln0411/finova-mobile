@@ -7,6 +7,7 @@ import '../../../../core/utils/rupiah.dart';
 import '../../domain/dashboard_snapshot.dart';
 import 'dashboard_panel.dart';
 
+// Grafik batang aktivitas pemasukan dan pengeluaran per minggu.
 class ActivityChart extends StatelessWidget {
   const ActivityChart({
     super.key,
@@ -20,9 +21,11 @@ class ActivityChart extends StatelessWidget {
 
   static const _height = 150.0;
 
+  // Format label sumbu Y dalam juta (mis. 1,5 jt).
   String _axis(num value) =>
       '${(value / 1000000).toStringAsFixed(1).replaceAll('.', ',')} jt';
 
+  // Hitung nilai maksimum untuk skala, lalu gambar garis bantu, batang, label, dan legenda.
   @override
   Widget build(BuildContext context) {
     final maxAmount = activity.fold<int>(
@@ -177,6 +180,7 @@ class ActivityChart extends StatelessWidget {
   static const _axisStyle = TextStyle(fontSize: 10, color: AppColors.muted);
 }
 
+// Garis-garis horizontal sebagai bantuan membaca nilai.
 class _GridLines extends StatelessWidget {
   const _GridLines();
   @override
@@ -194,6 +198,7 @@ class _GridLines extends StatelessWidget {
   );
 }
 
+// Satu batang grafik; tingginya sebanding dengan nilai terhadap nilai maksimum.
 class _Bar extends StatelessWidget {
   const _Bar({
     required this.value,
@@ -230,6 +235,7 @@ class _Bar extends StatelessWidget {
   }
 }
 
+// Keterangan warna (legenda) grafik.
 class _Legend extends StatelessWidget {
   const _Legend({
     required this.label,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../company/domain/company.dart';
+import '../domain/cash_balance.dart';
 import '../domain/finance_transaction.dart';
 import '../domain/transaction_receipt.dart';
 import '../domain/transactions_repository.dart';
@@ -126,6 +127,8 @@ class TransactionsController extends ChangeNotifier {
     TransactionDraft draft, {
     ReceiptImage? receipt,
   }) async {
+    final shortfall = _cashShortfall(draft, id: id);
+    if (shortfall != null) return _fail(shortfall);
     var synced = true;
     final ok = await _run(
       () async => synced = await repository.create(
@@ -156,6 +159,8 @@ class TransactionsController extends ChangeNotifier {
     bool removeReceipt = false,
   }) {
     if (!tx.canModify(userId)) return _denied();
+    final shortfall = _cashShortfall(draft, id: tx.id, createdAt: tx.createdAt);
+    if (shortfall != null) return _fail(shortfall);
     return _run(
       () => repository.update(
         companyId,
@@ -188,6 +193,9 @@ class TransactionsController extends ChangeNotifier {
 
   Future<bool> approve(FinanceTransaction tx) {
     if (!isManager || !tx.isPending) return _denied();
+    // Saldo Kas/Bank tidak boleh minus setelah pengeluaran disetujui.
+    final shortfall = CashBalance.shortfallOf(tx, transactions);
+    if (shortfall != null) return _fail(shortfall);
     return _run(
       () => repository.approve(companyId, tx.id),
       'Transaksi disetujui.',
@@ -208,11 +216,32 @@ class TransactionsController extends ChangeNotifier {
     );
   }
 
-  Future<bool> _denied() {
-    actionError = 'Aksi tidak diizinkan untuk transaksi ini.';
+  Future<bool> _denied() => _fail('Aksi tidak diizinkan untuk transaksi ini.');
+
+  Future<bool> _fail(String message) {
+    actionError = message;
+    notice = null;
     _emit();
     return Future.value(false);
   }
+
+  /// Peringatan dini saat pengajuan; pemeriksaan penentu ada di [approve].
+  String? _cashShortfall(
+    TransactionDraft draft, {
+    required String id,
+    DateTime? createdAt,
+  }) => loading || loadError != null
+      // Tanpa data saldo, jangan memblokir; persetujuan tetap memeriksa.
+      ? null
+      : CashBalance.shortfall(
+          transactions,
+          type: draft.type,
+          amount: draft.amount,
+          cashAccountId: draft.cashAccountId,
+          date: draft.date,
+          createdAt: createdAt ?? DateTime.now(),
+          id: id,
+        );
 
   @override
   void dispose() {

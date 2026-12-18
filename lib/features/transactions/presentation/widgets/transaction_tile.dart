@@ -8,6 +8,7 @@ import '../../domain/finance_transaction.dart';
 import '../../../../core/widgets/squircle_icon_badge.dart';
 import '../../../../core/constants/app_icons.dart';
 
+// Kartu satu transaksi: jenis, deskripsi, nominal, akun, tanggal, status, dan tombol lihat bukti.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
@@ -182,6 +183,7 @@ class TransactionTile extends StatelessWidget {
   }
 }
 
+// Lencana status transaksi: Menunggu, Disetujui, atau Ditolak dengan warna berbeda.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status});
   final TransactionStatus status;

@@ -183,6 +183,26 @@ class FakeTransactionsRepository implements TransactionsRepository {
   Future<void> dispose() => events.close();
 }
 
+/// Pemasukan approved sebagai saldo awal Kas, agar pengeluaran dalam test
+/// tidak membuat saldo Kas/Bank minus.
+FinanceTransaction openingCash({
+  int amount = 100000000,
+  String cashAccountId = '1100',
+}) => FinanceTransaction(
+  id: 'saldo-awal',
+  type: TransactionType.income,
+  amount: amount,
+  date: DateTime.utc(2026, 1, 1),
+  description: 'Saldo awal',
+  cashAccountId: cashAccountId,
+  categoryAccountId: '4900',
+  status: TransactionStatus.approved,
+  createdBy: 'owner',
+  createdAt: DateTime.utc(2026, 1, 1, 8),
+  approvedBy: 'owner-manager',
+  approvedAt: DateTime.utc(2026, 1, 1, 9),
+);
+
 FinanceTransaction sampleTransaction({
   String id = 'tx-a',
   String createdBy = 'test-user',

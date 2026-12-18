@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_colors.dart';
 import 'finova_card.dart';
 
+// Halaman sementara untuk fitur yang belum selesai, berisi ikon, judul, deskripsi, dan tombol kembali ke beranda.
 class FeaturePlaceholder extends StatelessWidget {
   const FeaturePlaceholder({
     super.key,

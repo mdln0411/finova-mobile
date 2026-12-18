@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../application/auth_controller.dart';
 import 'widgets/auth_layout.dart';
 
+// Halaman saat sesi sedang dimuat atau gagal; menyediakan tombol coba lagi dan keluar.
 class SessionPage extends StatelessWidget {
   const SessionPage({super.key, required this.controller});
   final AuthController controller;

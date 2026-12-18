@@ -25,6 +25,7 @@ class CostCentersPage extends StatefulWidget {
   State<CostCentersPage> createState() => _CostCentersPageState();
 }
 
+// State halaman cost center; data didengarkan secara realtime lewat Stream.
 class _CostCentersPageState extends State<CostCentersPage> {
   late Stream<List<CostCenter>> _stream = _watch();
   bool _busy = false;
@@ -34,9 +35,11 @@ class _CostCentersPageState extends State<CostCentersPage> {
   String get _companyId => widget.company.company.id;
   bool get _isManager => widget.company.role == CompanyRole.manager;
 
+  // Stream daftar cost center dari repository (Firestore).
   Stream<List<CostCenter>> _watch() =>
       widget.repository.watchCostCenters(_companyId);
 
+  // Helper menjalankan aksi (tambah/nonaktifkan) dengan status loading dan pesan sukses/gagal.
   Future<void> _run(Future<void> Function() action, String success) async {
     setState(() {
       _busy = true;
@@ -53,6 +56,7 @@ class _CostCentersPageState extends State<CostCentersPage> {
     }
   }
 
+  // Buka dialog tambah cost center lalu simpan jika nama diisi.
   Future<void> _add() async {
     final name = await showDialog<String>(
       context: context,
@@ -65,6 +69,7 @@ class _CostCentersPageState extends State<CostCentersPage> {
     );
   }
 
+  // StreamBuilder membangun ulang daftar setiap data di database berubah.
   @override
   Widget build(BuildContext context) => StreamBuilder<List<CostCenter>>(
     stream: _stream,
@@ -179,6 +184,7 @@ class _CostCentersPageState extends State<CostCentersPage> {
   );
 }
 
+// Dialog isian nama cost center baru.
 class _AddCostCenterDialog extends StatefulWidget {
   const _AddCostCenterDialog();
 
@@ -196,6 +202,7 @@ class _AddCostCenterDialogState extends State<_AddCostCenterDialog> {
     super.dispose();
   }
 
+  // Validasi nama tidak kosong lalu kembalikan ke halaman.
   void _submit() {
     final error = validateCostCenterName(_name.text);
     if (error != null) {

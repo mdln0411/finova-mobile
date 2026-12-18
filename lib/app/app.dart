@@ -23,6 +23,7 @@ import 'routes/app_router.dart';
 import 'splash_gate.dart';
 import 'theme/app_theme.dart';
 
+// Widget akar aplikasi: menerima semua repository/controller dari luar (agar bisa diganti versi palsu saat test).
 class FinovaApp extends StatefulWidget {
   const FinovaApp({
     super.key,
@@ -64,6 +65,7 @@ class FinovaApp extends StatefulWidget {
   State<FinovaApp> createState() => _FinovaAppState();
 }
 
+// State yang membuat controller perusahaan, kabar persetujuan, dan router satu kali saja selama aplikasi hidup.
 class _FinovaAppState extends State<FinovaApp> {
   late final CompanyController _company = CompanyController(
     widget.authController,
@@ -95,6 +97,7 @@ class _FinovaAppState extends State<FinovaApp> {
   /// sampai ditutup pada sesi ini. Tanpa store, onboarding dilewati.
   late bool _onboardingDone = widget.onboardingStore == null;
 
+  // Saat widget dibuat: pasang listener perubahan login dan sambungkan kabar persetujuan.
   @override
   void initState() {
     super.initState();
@@ -119,6 +122,7 @@ class _FinovaAppState extends State<FinovaApp> {
     _bindApprovalUpdates();
   }
 
+  // Bersihkan listener dan controller saat widget dihapus agar tidak terjadi memory leak.
   @override
   void dispose() {
     widget.authController.removeListener(_onAuthChanged);
@@ -129,6 +133,7 @@ class _FinovaAppState extends State<FinovaApp> {
     super.dispose();
   }
 
+  // Susunan tampilan: splash di paling atas, lalu MaterialApp.router (tema + GoRouter), onboarding menumpuk di atasnya.
   @override
   Widget build(BuildContext context) => SplashGate(
     auth: widget.authController,
@@ -165,6 +170,7 @@ class _FinovaAppState extends State<FinovaApp> {
     ),
   );
 
+  // Dipanggil saat onboarding ditutup: simpan penanda lalu sembunyikan onboarding.
   void _finishOnboarding() {
     setState(() => _onboardingDone = true);
     widget.onboardingStore?.markDone();

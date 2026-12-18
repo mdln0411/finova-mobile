@@ -40,6 +40,7 @@ import '../../features/cost_centers/domain/cost_center.dart';
 import '../../features/cost_centers/data/firebase_cost_centers_repository.dart';
 import '../../features/cost_centers/presentation/cost_centers_page.dart';
 
+// Membuat GoRouter: daftar semua halaman (route) dan aturan pengalihan halaman.
 GoRouter createAppRouter({
   required AuthController auth,
   required CompanyController company,
@@ -53,6 +54,7 @@ GoRouter createAppRouter({
   ApprovalUpdatesController? approvalUpdates,
   String initialLocation = '/',
 }) {
+  // Pakai repository dari parameter (test) atau versi Firebase (aplikasi asli).
   final coaRepository = chartRepository ?? FirebaseChartOfAccountsRepository();
   final txRepository =
       transactionsRepository ?? FirebaseTransactionsRepository();
@@ -60,6 +62,7 @@ GoRouter createAppRouter({
   final arRepository = receivablesRepository ?? FirebaseReceivablesRepository();
   final apRepository = payablesRepository ?? FirebasePayablesRepository();
   final ccRepository = costCentersRepository ?? FirebaseCostCentersRepository();
+  // Helper: halaman hanya dibangun jika data perusahaan aktif sudah tersedia.
   Widget companyScoped(Widget Function(CompanyContext current) builder) =>
       ListenableBuilder(
         listenable: company,
@@ -71,7 +74,9 @@ GoRouter createAppRouter({
       );
   return GoRouter(
     initialLocation: initialLocation,
+    // refreshListenable: router menghitung ulang redirect setiap status login/perusahaan berubah.
     refreshListenable: Listenable.merge([auth, company]),
+    // Redirect = penjaga halaman. Arahkan pengguna sesuai status login lalu status perusahaannya.
     redirect: (context, state) {
       final path = state.uri.path;
       final isAuthPage = [
@@ -79,6 +84,7 @@ GoRouter createAppRouter({
         '/register',
         '/forgot-password',
       ].contains(path);
+      // Tahap 1 (login): belum login -> /login, profil belum lengkap -> /complete-profile, sedang memuat/error -> /session.
       final authRedirect = switch (auth.phase) {
         AuthPhase.loading ||
         AuthPhase.profileError ||
@@ -89,6 +95,7 @@ GoRouter createAppRouter({
         AuthPhase.signedIn => null,
       };
       if (auth.phase != AuthPhase.signedIn) return authRedirect;
+      // Tahap 2 (perusahaan): belum punya perusahaan -> /company. Halaman undangan hanya untuk Manager.
       switch (company.phase) {
         case CompanyPhase.waiting:
         case CompanyPhase.loading:
@@ -115,6 +122,7 @@ GoRouter createAppRouter({
               : null;
       }
     },
+    // Halaman cadangan jika URL tidak ditemukan.
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Halaman tidak ditemukan')),
       body: Center(
@@ -124,6 +132,7 @@ GoRouter createAppRouter({
         ),
       ),
     ),
+    // Route di luar shell: onboarding perusahaan, profil, dan halaman login/daftar/lupa password (tanpa bottom navigation).
     routes: [
       GoRoute(
         path: '/company',
@@ -178,6 +187,7 @@ GoRouter createAppRouter({
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
+        // ShellRoute: semua halaman di dalamnya dibungkus AppShell (punya bottom navigation yang sama).
         routes: [
           GoRoute(
             path: '/',

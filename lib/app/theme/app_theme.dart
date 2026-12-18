@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
+// Tema Material 3 aplikasi: warna, font, bentuk tombol, input, chip, dan transisi halaman diatur di satu tempat.
 abstract final class AppTheme {
   static ThemeData get light {
+    // Tema dasar: skema warna dibuat dari warna primary (biru) dengan aksen kuning dan pink.
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
@@ -21,12 +23,14 @@ abstract final class AppTheme {
     final pill = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
     );
+    // Helper untuk membuat border input berwarna dengan sudut membulat.
     OutlineInputBorder field(Color color, [double width = 1.4]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: color, width: width),
         );
     return base.copyWith(
+      // Menyesuaikan gaya teks: judul lebih tebal agar hierarki jelas.
       textTheme: base.textTheme
           .apply(bodyColor: AppColors.text, displayColor: AppColors.text)
           .copyWith(

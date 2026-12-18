@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/chart_account.dart';
 import '../domain/chart_of_accounts_repository.dart';
+import '../domain/custom_account.dart';
 
 class ChartOfAccountsController extends ChangeNotifier {
   ChartOfAccountsController(
@@ -98,6 +99,39 @@ class ChartOfAccountsController extends ChangeNotifier {
       notice = created == 0
           ? 'Kategori default sudah tersedia. Akun lama dipertahankan.'
           : '$created kategori akun default berhasil disiapkan.';
+      return true;
+    } catch (error) {
+      if (!_disposed) actionError = _message(error);
+      return false;
+    } finally {
+      busy = false;
+      _emit();
+    }
+  }
+
+  /// Menambah akun posting kustom (hanya Manager; Rules juga menegakkan).
+  Future<bool> createAccount({
+    required AccountType type,
+    required String code,
+    required String name,
+  }) async {
+    if (_disposed || busy || !canInitialize || loading || loadError != null) {
+      return false;
+    }
+    final account = newPostingAccount(type: type, code: code, name: name);
+    final error = validateCustomAccount(account, accounts);
+    actionError = error;
+    notice = null;
+    if (error != null) {
+      _emit();
+      return false;
+    }
+    busy = true;
+    _emit();
+    try {
+      await repository.createAccount(companyId, account);
+      if (_disposed) return false;
+      notice = 'Akun ${account.code} · ${account.name} ditambahkan.';
       return true;
     } catch (error) {
       if (!_disposed) actionError = _message(error);

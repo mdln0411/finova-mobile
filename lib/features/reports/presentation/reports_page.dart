@@ -42,6 +42,7 @@ class ReportsPage extends StatefulWidget {
   State<ReportsPage> createState() => _ReportsPageState();
 }
 
+// State laporan; ReportsController menyusun laporan dari ledger untuk periode yang dipilih.
 class _ReportsPageState extends State<ReportsPage> {
   late final _controller = ReportsController(
     ledgerRepository: widget.ledgerRepository,
@@ -59,6 +60,7 @@ class _ReportsPageState extends State<ReportsPage> {
     super.dispose();
   }
 
+  // Pilih periode laporan (rentang tanggal).
   Future<void> _pickRange() async {
     final now = DateTime.now();
     final start = widget.company.company.bookkeepingStartDate;
@@ -80,6 +82,7 @@ class _ReportsPageState extends State<ReportsPage> {
     if (picked != null) _controller.setRange(picked.start, picked.end);
   }
 
+  // Buat file PDF laporan, beri nama sesuai periode, lalu bagikan/simpan lewat package printing.
   Future<void> _exportPdf(FinancialReport report) async {
     setState(() => _exporting = true);
     try {
@@ -107,6 +110,7 @@ class _ReportsPageState extends State<ReportsPage> {
     }
   }
 
+  // Tampilan: tombol periode & export PDF, lalu kartu ringkasan, laba rugi, neraca, arus kas, dan cost center.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _controller,
@@ -286,6 +290,7 @@ class _HighlightCard extends StatelessWidget {
   }
 }
 
+// Pil kecil berisi label + nominal (mis. saldo kas akhir).
 class _HighlightPill extends StatelessWidget {
   const _HighlightPill({required this.icon, required this.label});
   final IconData icon;
@@ -318,6 +323,7 @@ class _HighlightPill extends StatelessWidget {
   );
 }
 
+// Kerangka kartu laporan: judul berwarna lalu isi baris-baris laporan.
 class _Section extends StatelessWidget {
   const _Section({
     super.key,
@@ -372,6 +378,7 @@ class _SectionColor extends InheritedWidget {
   bool updateShouldNotify(_SectionColor oldWidget) => color != oldWidget.color;
 }
 
+// Kelompok baris laporan beserta subtotalnya (mis. total pendapatan).
 class _Group extends StatelessWidget {
   const _Group(this.label);
   final String label;
@@ -403,6 +410,7 @@ class _Group extends StatelessWidget {
   }
 }
 
+// Satu baris laporan: nama akun dan nominalnya.
 class _Row extends StatelessWidget {
   const _Row(this.label, this.amount, {this.emphasize = false});
   final String label;
@@ -441,6 +449,7 @@ class _Row extends StatelessWidget {
   }
 }
 
+// Ubah daftar ReportLine menjadi baris widget; tampilkan 'Tidak ada' jika kosong.
 List<Widget> _lines(List<ReportLine> items) => items.isEmpty
     ? const [
         Padding(
@@ -450,6 +459,7 @@ List<Widget> _lines(List<ReportLine> items) => items.isEmpty
       ]
     : [for (final l in items) _Row('${l.code} · ${l.name}', l.amount)];
 
+// Kartu Laba Rugi: pendapatan - beban = laba/rugi bersih (berbasis akrual).
 class _IncomeCard extends StatelessWidget {
   const _IncomeCard({required this.statement});
   final IncomeStatement statement;
@@ -476,6 +486,7 @@ class _IncomeCard extends StatelessWidget {
   );
 }
 
+// Kartu Neraca: aset = liabilitas + ekuitas.
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.sheet, required this.date});
   final BalanceSheet sheet;
@@ -515,6 +526,7 @@ class _BalanceCard extends StatelessWidget {
   );
 }
 
+// Kartu Arus Kas: kas masuk dan kas keluar yang benar-benar terjadi (terpisah dari laba rugi).
 class _CashFlowCard extends StatelessWidget {
   const _CashFlowCard({required this.flow});
   final CashFlowStatement flow;
@@ -539,6 +551,7 @@ class _CashFlowCard extends StatelessWidget {
   );
 }
 
+// Kartu ringkasan pemasukan/pengeluaran per cost center.
 class _CostCenterCard extends StatelessWidget {
   const _CostCenterCard({required this.statement});
   final CostCenterStatement statement;
@@ -581,4 +594,5 @@ class _CostCenterCard extends StatelessWidget {
   );
 }
 
+// Warna merah untuk nilai negatif (mis. rugi) dan peringatan.
 const _danger = Color(0xFFDC2626);

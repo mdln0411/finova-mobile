@@ -21,6 +21,7 @@ import 'receivable_detail_page.dart';
 import 'receivable_form_page.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Halaman daftar piutang (tagihan ke pelanggan).
 class ReceivablesPage extends StatefulWidget {
   const ReceivablesPage({
     super.key,
@@ -41,6 +42,7 @@ class ReceivablesPage extends StatefulWidget {
   State<ReceivablesPage> createState() => _ReceivablesPageState();
 }
 
+// State daftar piutang; data piutang dan pembayarannya diambil dari ReceivablesController.
 class _ReceivablesPageState extends State<ReceivablesPage> {
   late final _controller = ReceivablesController(
     widget.repository,
@@ -61,9 +63,11 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     super.dispose();
   }
 
+  // Status pelunasan satu piutang (total diterima & sisa) dihitung dari pembayaran yang tercatat.
   BillSettlement _settlement(Receivable receivable) =>
       receivable.settlement(_controller.payments);
 
+  // Buka form tambah/edit piutang.
   Future<void> _openForm([Receivable? existing]) async {
     _controller.clearMessages();
     await Navigator.of(context).push<bool>(
@@ -82,6 +86,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     );
   }
 
+  // Buka halaman detail piutang.
   Future<void> _openDetail(Receivable receivable) async {
     _controller.clearMessages();
     await Navigator.of(context).push<void>(
@@ -97,6 +102,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     );
   }
 
+  // Hapus piutang setelah pengguna mengonfirmasi.
   Future<void> _delete(Receivable receivable) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -118,6 +124,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     if (confirmed == true) await _controller.delete(receivable);
   }
 
+  // Helper membuat satu kelompok daftar (judul + kartu-kartu piutang).
   Widget _section(
     String title,
     List<Receivable> items, {
@@ -141,6 +148,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     ],
   );
 
+  // Kartu satu piutang beserta tombol Edit/Hapus.
   Widget _receivableCard(Receivable receivable) {
     final settlement = _settlement(receivable);
     final canEdit = receivable.canModify(widget.userId);
@@ -171,6 +179,7 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
     );
   }
 
+  // Mengelompokkan piutang: total belum lunas, terlambat, jatuh tempo 7 hari, lalu semua piutang.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_controller, _accounts]),
@@ -277,4 +286,5 @@ class _ReceivablesPageState extends State<ReceivablesPage> {
   );
 }
 
+// Warna aksen modul piutang (ungu).
 const _accent = AppColors.purple;

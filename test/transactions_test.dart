@@ -164,6 +164,7 @@ void main() {
         sampleTransaction(id: 'p'),
         sampleTransaction(id: 'a', status: TransactionStatus.approved),
         sampleTransaction(id: 'o', createdBy: 'other'),
+        openingCash(),
       ];
     addTearDown(repo.dispose);
     final finance = TransactionsController(
@@ -174,9 +175,12 @@ void main() {
     );
     addTearDown(finance.dispose);
     await pumpEventQueue();
-    expect(finance.transactions.length, 3);
+    expect(finance.transactions.length, 4);
     finance.setFilter(TransactionStatus.approved);
-    expect(finance.visibleTransactions.map((t) => t.id), ['a']);
+    expect(
+      finance.visibleTransactions.map((t) => t.id),
+      unorderedEquals(['a', 'saldo-awal']),
+    );
     expect(finance.pendingTransactions.length, 2);
 
     final approved = repo.items.firstWhere((t) => t.id == 'a');
@@ -197,7 +201,11 @@ void main() {
 
   test('Controller Manager: approve/reject pending, alasan wajib', () async {
     final repo = FakeTransactionsRepository()
-      ..items = [sampleTransaction(id: 'p1'), sampleTransaction(id: 'p2')];
+      ..items = [
+        sampleTransaction(id: 'p1'),
+        sampleTransaction(id: 'p2'),
+        openingCash(),
+      ];
     addTearDown(repo.dispose);
     final manager = TransactionsController(
       repo,
@@ -261,6 +269,10 @@ void main() {
     (tester) async {
       final repo = await pumpPage(tester, approvals: false);
       expect(find.text('Belum ada transaksi.'), findsOneWidget);
+      // Saldo awal masuk agar pengeluaran tidak membuat Kas minus.
+      repo.items = [openingCash()];
+      repo.events.add(List.unmodifiable(repo.items));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Tambah transaksi'));
       await tester.pumpAndSettle();
@@ -319,10 +331,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Tidak ada transaksi dengan status ini.'),
-        findsOneWidget,
-      );
+      // Hanya saldo awal yang disetujui; transaksi baru masih menunggu.
+      expect(find.text('Saldo awal'), findsOneWidget);
+      expect(find.text('Bayar listrik'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -362,6 +373,7 @@ void main() {
           status: TransactionStatus.approved,
           description: 'Sudah',
         ),
+        openingCash(),
       ],
     );
     expect(find.text('Sudah'), findsNothing);
@@ -373,7 +385,7 @@ void main() {
     // Notifikasi melayang setelah disetujui.
     expect(find.text('Transaksi disetujui'), findsOneWidget);
     expect(find.textContaining('sudah masuk saldo'), findsOneWidget);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tolak').first);

@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/finova_logo.dart';
 import '../../../../core/widgets/motion.dart';
 
+// Kerangka tampilan halaman auth: latar dekoratif, logo, judul, lalu isi form.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
@@ -130,6 +131,7 @@ class AuthLayout extends StatelessWidget {
   );
 }
 
+// Kotak pesan error (merah) atau info (hijau) di halaman.
 class AuthMessage extends StatelessWidget {
   const AuthMessage({super.key, required this.message, this.isError = true});
   final String message;
@@ -160,6 +162,7 @@ class AuthMessage extends StatelessWidget {
   );
 }
 
+// Lingkaran hiasan di latar halaman auth.
 class _Blob extends StatelessWidget {
   const _Blob({required this.size, required this.color});
   final double size;

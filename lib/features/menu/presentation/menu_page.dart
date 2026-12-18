@@ -16,6 +16,7 @@ class MenuPage extends StatelessWidget {
   /// Null sesaat ketika data perusahaan belum siap.
   final CompanyContext? company;
 
+  // Warna ikon yang diputar bergantian untuk setiap baris menu.
   static const _colors = [
     AppColors.primary,
     AppColors.mint,
@@ -25,6 +26,7 @@ class MenuPage extends StatelessWidget {
     AppColors.sky,
   ];
 
+  // Menyusun kartu perusahaan lalu daftar menu dari AppDestination; menu undangan hanya untuk Manager.
   @override
   Widget build(BuildContext context) {
     final current = company;

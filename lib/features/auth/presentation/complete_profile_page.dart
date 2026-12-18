@@ -4,6 +4,7 @@ import '../application/auth_controller.dart';
 import '../domain/auth_validators.dart';
 import 'widgets/auth_layout.dart';
 
+// Halaman melengkapi profil (nama & nomor HP) setelah login pertama kali.
 class CompleteProfilePage extends StatefulWidget {
   const CompleteProfilePage({super.key, required this.controller});
   final AuthController controller;
@@ -27,12 +28,14 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
     super.dispose();
   }
 
+  // Validasi form lalu simpan profil lewat AuthController.
   Future<void> _save() async {
     if (widget.controller.busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     await widget.controller.completeProfile(_name.text, _phone.text);
   }
 
+  // Tampilan dibangun ulang mengikuti status AuthController.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,

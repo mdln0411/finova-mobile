@@ -18,6 +18,7 @@ class InsightPage extends StatelessWidget {
   const InsightPage({super.key, required this.snapshot});
   final DashboardSnapshot snapshot;
 
+  // Menyusun halaman insight dari snapshot dashboard: ringkasan, grafik perbandingan, dan catatan.
   @override
   Widget build(BuildContext context) {
     final s = snapshot;
@@ -101,6 +102,7 @@ class InsightPage extends StatelessWidget {
     );
   }
 
+  // Membuat kalimat catatan arus kas, mis. pemasukan lebih besar dari pengeluaran.
   static String _cashflowNote(int income, int expense) {
     if (income == 0 && expense == 0) {
       return 'Belum ada transaksi disetujui bulan ini.';
@@ -119,6 +121,7 @@ class InsightPage extends StatelessWidget {
         'pemasukan, cek pos terbesar.';
   }
 
+  // Membuat kalimat catatan piutang vs utang yang belum lunas.
   static String _billsNote(DashboardSnapshot s) {
     final late = s.receivableReminder.overdue + s.payableReminder.overdue;
     final parts = <String>[
@@ -135,6 +138,7 @@ class InsightPage extends StatelessWidget {
   }
 }
 
+// Kartu ringkasan di bagian atas halaman insight.
 class _HeroSummary extends StatelessWidget {
   const _HeroSummary({
     required this.balance,
@@ -201,9 +205,11 @@ class _HeroSummary extends StatelessWidget {
   );
 }
 
+// Format nominal dengan tanda + atau -.
 String _signed(int value) =>
     value >= 0 ? '+${formatRupiah(value)}' : formatRupiah(value);
 
+// Data satu batang grafik: label, nilai, warna, dan aksi saat diketuk.
 class _Bar {
   const _Bar(
     this.label,
@@ -221,6 +227,7 @@ class _Bar {
   final VoidCallback? onTap;
 }
 
+// Kartu perbandingan dua batang (mis. pemasukan vs pengeluaran).
 class _CompareCard extends StatelessWidget {
   const _CompareCard({
     super.key,

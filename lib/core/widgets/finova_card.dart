@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 
+// Kartu standar Finova: sudut membulat 24, bayangan lembut, dan garis tepi tipis. Dipakai di hampir semua halaman.
 class FinovaCard extends StatelessWidget {
   const FinovaCard({
     super.key,
@@ -31,6 +32,7 @@ class FinovaCard extends StatelessWidget {
   );
 }
 
+// Judul bagian (section) dengan tombol aksi opsional di kanan, mis. 'Lihat semua'.
 class SectionHeading extends StatelessWidget {
   const SectionHeading({
     super.key,
@@ -44,6 +46,7 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Jika ukuran teks sistem besar (aksesibilitas), judul dan tombol disusun ke bawah agar tidak overflow.
     if (MediaQuery.textScalerOf(context).scale(1) > 1.4) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

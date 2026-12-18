@@ -57,6 +57,7 @@ class FinovaSplash extends StatefulWidget {
   State<FinovaSplash> createState() => _FinovaSplashState();
 }
 
+// State animasi splash; memakai satu AnimationController untuk semua tahap animasi.
 class _FinovaSplashState extends State<FinovaSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
@@ -116,6 +117,7 @@ class _FinovaSplashState extends State<FinovaSplash>
         ),
       );
 
+  // Cek pengaturan 'kurangi animasi' lalu mulai animasi sekali saja.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -126,6 +128,7 @@ class _FinovaSplashState extends State<FinovaSplash>
     _c.animateTo(_holdPoint).whenComplete(_maybeFadeOut);
   }
 
+  // Saat auth berubah jadi siap, coba mulai fade out.
   @override
   void didUpdateWidget(FinovaSplash oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -135,6 +138,7 @@ class _FinovaSplashState extends State<FinovaSplash>
     }
   }
 
+  // Fade out hanya jika animasi sudah sampai titik tahan dan auth sudah siap.
   void _maybeFadeOut() {
     if (!mounted || _fadingOut || !widget.ready || _c.value < _holdPoint) {
       return;
@@ -209,6 +213,7 @@ class _FinovaSplashState extends State<FinovaSplash>
     ),
   );
 
+  // Teks 'finova' yang muncul sambil naik dari bawah.
   Widget _animatedText() => AnimatedBuilder(
     animation: _textIn,
     child: _text,
@@ -221,6 +226,7 @@ class _FinovaSplashState extends State<FinovaSplash>
     ),
   );
 
+  // Logo yang muncul dengan efek membesar, koin memantul, dan kilau.
   Widget _animatedLogo() => FadeTransition(
     opacity: _logoFade,
     child: ScaleTransition(

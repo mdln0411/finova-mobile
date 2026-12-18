@@ -11,6 +11,7 @@ import '../firebase_options.dart';
 import 'app.dart';
 import 'theme/app_theme.dart';
 
+// Inisialisasi Firebase lalu membuat AuthController (dipanggil sebelum aplikasi tampil).
 Future<AuthController> initializeAuthentication() async {
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
@@ -20,6 +21,7 @@ Future<AuthController> initializeAuthentication() async {
   return AuthController(FirebaseAuthRepository());
 }
 
+// Versi aman: jika inisialisasi gagal, kembalikan null agar layar 'coba lagi' bisa ditampilkan.
 Future<AuthController?> tryInitializeAuthentication() async {
   try {
     return await initializeAuthentication();
@@ -50,6 +52,7 @@ class _FinovaBootstrapState extends State<FinovaBootstrap> {
   late AuthController? _controller = widget.initialController;
   bool _loading = false;
 
+  // Tombol 'Coba lagi': ulangi inisialisasi Firebase dan tampilkan loading selama proses.
   Future<void> _retry() async {
     if (_loading) return;
     setState(() => _loading = true);
@@ -75,6 +78,7 @@ class _FinovaBootstrapState extends State<FinovaBootstrap> {
     super.dispose();
   }
 
+  // Jika controller sudah siap tampilkan FinovaApp, jika belum tampilkan layar error dengan tombol coba lagi.
   @override
   Widget build(BuildContext context) => _controller != null
       ? FinovaApp(

@@ -132,6 +132,7 @@ class SummaryCard extends StatelessWidget {
     ),
   );
 
+  // Gaya teks nominal: besar dan tebal agar mudah dibaca.
   TextStyle? _amountStyle(BuildContext context) =>
       Theme.of(context).textTheme.titleLarge
           ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.4);

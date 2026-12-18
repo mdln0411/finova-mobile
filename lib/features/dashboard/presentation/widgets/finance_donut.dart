@@ -51,6 +51,7 @@ class FinanceDonut extends StatefulWidget {
   State<FinanceDonut> createState() => _FinanceDonutState();
 }
 
+// State donut: menyimpan potongan yang dipilih dan animasi saat pertama muncul.
 class _FinanceDonutState extends State<FinanceDonut>
     with SingleTickerProviderStateMixin {
   int? _selected;
@@ -60,12 +61,14 @@ class _FinanceDonutState extends State<FinanceDonut>
     duration: const Duration(milliseconds: 1100),
   );
 
+  // Jalankan animasi intro saat widget pertama kali tampil.
   @override
   void initState() {
     super.initState();
     if (!widget.loading) _intro.forward();
   }
 
+  // Putar ulang animasi intro saat data selesai dimuat.
   @override
   void didUpdateWidget(FinanceDonut old) {
     super.didUpdateWidget(old);
@@ -78,11 +81,13 @@ class _FinanceDonutState extends State<FinanceDonut>
     super.dispose();
   }
 
+  // Nilai tiap potongan dan totalnya, dipakai untuk menghitung persentase.
   List<int> get _values => [
     for (final s in widget.slices) math.max(0, s.amount),
   ];
   int get _total => _values.fold(0, (a, b) => a + b);
 
+  // Pilih/batalkan pilihan potongan (ketuk lagi = kembali ke ringkasan).
   void _select(int? index) {
     HapticFeedback.selectionClick();
     setState(() => _selected = index == _selected ? null : index);
@@ -110,6 +115,7 @@ class _FinanceDonutState extends State<FinanceDonut>
     }
   }
 
+  // Susunan: donut (CustomPaint) + label tengah, legenda, dan panel detail potongan terpilih.
   @override
   Widget build(BuildContext context) {
     final total = _total;
@@ -239,6 +245,7 @@ class _FinanceDonutState extends State<FinanceDonut>
   }
 }
 
+// Teks di tengah donut: total atau nominal + persentase potongan terpilih.
 class _CenterLabel extends StatelessWidget {
   const _CenterLabel({
     required this.loading,
@@ -332,6 +339,7 @@ class _CenterLabel extends StatelessWidget {
   }
 }
 
+// Satu baris legenda yang bisa diketuk untuk memilih potongan.
 class _Legend extends StatelessWidget {
   const _Legend({
     required this.slice,
@@ -456,6 +464,7 @@ class _Legend extends StatelessWidget {
   );
 }
 
+// Painter yang menggambar busur-busur donut di Canvas.
 class _DonutPainter extends CustomPainter {
   _DonutPainter({
     required this.values,
@@ -475,6 +484,7 @@ class _DonutPainter extends CustomPainter {
   static const _stroke = 28.0;
   static const _gap = .07;
 
+  // Hitung sudut tiap potongan dari nilainya, lalu gambar busur satu per satu.
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);

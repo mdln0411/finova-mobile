@@ -68,6 +68,7 @@ void main() {
           status: TransactionStatus.approved,
           description: 'Kertas HVS dan pulpen',
         ),
+        openingCash(),
       ];
     addTearDown(repo.dispose);
     controller = TransactionsController(
@@ -100,7 +101,7 @@ void main() {
     ImagePickerPlatform.instance = _FakePicker();
     final reader = _FakeReader(_receiptText);
     await pumpForm(tester, reader: reader);
-    expect(controller.transactions, hasLength(1));
+    expect(controller.transactions, hasLength(2));
 
     await tester.tap(find.text('Galeri'));
     await tester.pumpAndSettle();
@@ -135,7 +136,9 @@ void main() {
     await tester.tap(find.text('Ajukan transaksi'));
     await tester.pumpAndSettle();
 
-    final created = repo.items.firstWhere((t) => t.id != 'h1');
+    final created = repo.items.firstWhere(
+      (t) => t.id != 'h1' && t.id != 'saldo-awal',
+    );
     expect(created.amount, 64900);
     expect(created.categoryAccountId, '5900');
     expect(created.date, DateTime.utc(2026, 11, 12));

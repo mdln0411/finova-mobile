@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_icons.dart';
 
 /// Metadata navigasi bersama; setiap modul tetap memiliki halaman sendiri.
+// Daftar menu aplikasi: tiap item punya path URL, label, deskripsi, dan ikon.
 enum AppDestination {
   dashboard(
     '/',

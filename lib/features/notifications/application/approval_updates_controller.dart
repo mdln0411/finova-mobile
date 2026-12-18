@@ -44,8 +44,18 @@ class ApprovalUpdatesController extends ChangeNotifier {
   final _alertedAtMark = <String>{};
   bool _seeded = false;
 
-  /// Kabar terbaru lebih dulu.
+  /// Kabar terbaru lebih dulu, tanpa yang sudah dihapus pengguna.
   List<ApprovalUpdate> updates = const [];
+
+  /// Semua kabar dari server, termasuk yang dihapus dari kotak masuk.
+  List<ApprovalUpdate> _all = const [];
+
+  /// [ApprovalUpdate.noticeKey] yang dihapus; disimpan di perangkat.
+  Set<String> _dismissed = {};
+
+  void _applyDismissed() => updates = _all
+      .where((u) => !_dismissed.contains(u.noticeKey))
+      .toList(growable: false);
 
   bool isUnread(ApprovalUpdate update) {
     final mark = _readMark;
@@ -71,6 +81,8 @@ class ApprovalUpdatesController extends ChangeNotifier {
     unawaited(_subscription?.cancel());
     _subscription = null;
     updates = const [];
+    _all = const [];
+    _dismissed = {};
     _readMark = null;
     _alertMark = null;
     _alertedAtMark.clear();
@@ -84,7 +96,9 @@ class ApprovalUpdatesController extends ChangeNotifier {
     final now = _clock().toUtc();
     var read = await store.read(_key('read'));
     var alerted = await store.read(_key('alerted'));
+    final dismissed = await store.readKeys(_key('dismissed'));
     if (_stale(generation)) return;
+    _dismissed = dismissed;
     // Pertama kali di perangkat ini: keputusan lama tidak dikabarkan ulang.
     if (read == null) {
       read = now;
@@ -101,11 +115,8 @@ class ApprovalUpdatesController extends ChangeNotifier {
         .listen(
           (items) {
             if (_stale(generation)) return;
-            updates = ApprovalUpdate.forUser(
-              items,
-              userId,
-              isManager: _isManager,
-            );
+            _all = ApprovalUpdate.forUser(items, userId, isManager: _isManager);
+            _applyDismissed();
             _emit();
             unawaited(_alertNew(generation));
           },
@@ -156,6 +167,21 @@ class ApprovalUpdatesController extends ChangeNotifier {
     _readMark = newest;
     _emit();
     await store.write(_key('read'), newest);
+  }
+
+  /// Menghapus satu kabar dari kotak masuk perangkat ini. Transaksinya
+  /// tidak berubah; kabar baru atas transaksi yang sama tetap muncul.
+  Future<void> dismiss(ApprovalUpdate update) async {
+    final userId = _userId;
+    final companyId = _companyId;
+    if (userId == null || companyId == null) return;
+    final key = _key('dismissed');
+    // Kunci kabar yang sudah tidak ada di server dibuang agar tidak menumpuk.
+    final live = {for (final u in _all) u.noticeKey};
+    _dismissed = {..._dismissed.where(live.contains), update.noticeKey};
+    _applyDismissed();
+    _emit();
+    await store.writeKeys(key, _dismissed);
   }
 
   bool _stale(int generation) => _disposed || generation != _generation;

@@ -15,10 +15,12 @@ class SplashGate extends StatefulWidget {
   State<SplashGate> createState() => _SplashGateState();
 }
 
+// _revealing = splash sedang memudar, _done = splash sudah selesai dan dilepas dari layar.
 class _SplashGateState extends State<SplashGate> {
   bool _revealing = false;
   bool _done = false;
 
+  // ListenableBuilder membangun ulang tampilan setiap status auth berubah.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.auth,

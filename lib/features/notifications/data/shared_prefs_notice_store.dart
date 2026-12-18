@@ -33,4 +33,23 @@ class SharedPrefsNoticeStore implements NoticeStore {
       developer.log('simpan gagal: $error', name: 'finova.notice');
     }
   }
+
+  @override
+  Future<Set<String>> readKeys(String key) async {
+    try {
+      return {...?await _prefs.getStringList(key)};
+    } catch (error) {
+      developer.log('baca gagal: $error', name: 'finova.notice');
+      return {};
+    }
+  }
+
+  @override
+  Future<void> writeKeys(String key, Set<String> values) async {
+    try {
+      await _prefs.setStringList(key, values.toList());
+    } catch (error) {
+      developer.log('simpan gagal: $error', name: 'finova.notice');
+    }
+  }
 }

@@ -32,6 +32,7 @@ class AccountsPage extends StatefulWidget {
   State<AccountsPage> createState() => _AccountsPageState();
 }
 
+// State halaman Kas & Bank; mengambil data akun dan ledger dari controller.
 class _AccountsPageState extends State<AccountsPage> {
   late final _ledger = LedgerController(
     widget.repository,
@@ -47,6 +48,7 @@ class _AccountsPageState extends State<AccountsPage> {
   String? _error;
   String? _notice;
 
+  // Hak akses di UI: hanya Manager yang melihat tombol tambah rekening.
   bool get _isManager => widget.company.role == CompanyRole.manager;
 
   @override
@@ -56,6 +58,7 @@ class _AccountsPageState extends State<AccountsPage> {
     super.dispose();
   }
 
+  // Buka dialog tambah rekening, lalu simpan akun kas/bank baru jika diisi.
   Future<void> _add() async {
     final result = await showDialog<(CashBankKind, String)>(
       context: context,
@@ -95,10 +98,12 @@ class _AccountsPageState extends State<AccountsPage> {
     }
   }
 
+  // Dibangun ulang setiap data ledger atau akun berubah.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_ledger, _accounts]),
     builder: (context, _) {
+      // Saldo tiap akun kas/bank dihitung dari ledger (hanya transaksi yang disetujui), lalu dijumlahkan jadi total.
       final cashAccounts = cashBankAccounts(_accounts.accounts);
       final balances = _ledger.balancesFor(cashAccounts);
       final total = balances.values.fold(0, (sum, value) => sum + value);
@@ -132,6 +137,7 @@ class _AccountsPageState extends State<AccountsPage> {
           ],
           if (_error != null) AuthMessage(message: _error!),
           if (_notice != null) AuthMessage(message: _notice!, isError: false),
+          // Urutan tampilan: loading -> error + tombol coba lagi -> kosong -> daftar akun.
           if (_ledger.loading || _accounts.loading)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -174,6 +180,7 @@ class _AccountsPageState extends State<AccountsPage> {
   );
 }
 
+// Dialog untuk memilih jenis (kas/bank) dan nama rekening baru.
 class _AddCashBankDialog extends StatefulWidget {
   const _AddCashBankDialog();
 
@@ -192,6 +199,7 @@ class _AddCashBankDialogState extends State<_AddCashBankDialog> {
     super.dispose();
   }
 
+  // Validasi nama tidak boleh kosong, lalu kembalikan hasil ke halaman.
   void _submit() {
     final name = _name.text.trim();
     if (name.length < 2 ||
@@ -262,6 +270,7 @@ const _tileColors = [
   AppColors.sky,
 ];
 
+// Kartu besar berisi total seluruh saldo kas & bank.
 class _TotalCard extends StatelessWidget {
   const _TotalCard({required this.total});
   final int total;
@@ -325,6 +334,7 @@ class _TotalCard extends StatelessWidget {
   );
 }
 
+// Kartu satu akun kas/bank beserta saldonya.
 class _CashAccountTile extends StatelessWidget {
   const _CashAccountTile({
     required this.account,

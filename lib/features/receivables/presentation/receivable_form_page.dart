@@ -18,6 +18,7 @@ import '../application/receivables_controller.dart';
 import '../domain/receivable.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Form tambah/edit piutang: pelanggan, nomor, nominal, tanggal, akun pendapatan, dan foto nota.
 class ReceivableFormPage extends StatefulWidget {
   const ReceivableFormPage({
     super.key,
@@ -36,6 +37,7 @@ class ReceivableFormPage extends StatefulWidget {
   State<ReceivableFormPage> createState() => _ReceivableFormPageState();
 }
 
+// State form piutang; menyimpan isian kolom dan foto nota.
 class _ReceivableFormPageState extends State<ReceivableFormPage> {
   late final _id = widget.existing?.id ?? widget.controller.newReceivableId();
   late final _customer = TextEditingController(
@@ -65,6 +67,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
   bool get _hasSavedReceipt =>
       (widget.existing?.hasReceipt ?? false) && !_removeReceipt;
 
+  // Ambil foto nota dari kamera atau galeri.
   Future<void> _pickReceipt(ImageSource source) async {
     setState(() => _picking = true);
     final result = await pickReceiptImage(source);
@@ -81,6 +84,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     });
   }
 
+  // Hapus foto nota yang dipilih/tersimpan.
   void _clearReceipt() => setState(() {
     _receipt = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
@@ -101,6 +105,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     return today.isBefore(start) ? start : today;
   }
 
+  // Pilih tanggal terbit tagihan.
   Future<void> _pickIssueDate() async {
     final first = dateOnly(widget.bookkeepingStartDate);
     final today = dateOnly(DateTime.now());
@@ -122,6 +127,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     });
   }
 
+  // Pilih tanggal jatuh tempo.
   Future<void> _pickDueDate() async {
     final first = dateOnly(_issueDate);
     final picked = await showDatePicker(
@@ -133,6 +139,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     if (picked != null) setState(() => _dueDate = dateOnly(picked));
   }
 
+  // Susun objek Receivable dari isian form lalu simpan lewat controller (status awal pending).
   Future<void> _submit() async {
     final existing = widget.existing;
     final receivable = Receivable(
@@ -171,6 +178,7 @@ class _ReceivableFormPageState extends State<ReceivableFormPage> {
     }
   }
 
+  // Susunan form piutang beserta tombol simpan.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(

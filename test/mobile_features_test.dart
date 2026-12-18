@@ -73,7 +73,7 @@ void main() {
     });
 
     test('buat, lihat, hapus foto bukti lewat controller', () async {
-      final repo = FakeTransactionsRepository();
+      final repo = FakeTransactionsRepository()..items = [openingCash()];
       addTearDown(repo.dispose);
       final controller = TransactionsController(
         repo,
@@ -88,7 +88,9 @@ void main() {
         await controller.create('tx-1', _draft(), receipt: receipt),
         isTrue,
       );
-      var tx = repo.items.single;
+      FinanceTransaction created() =>
+          repo.items.singleWhere((t) => t.id == 'tx-1');
+      var tx = created();
       expect(tx.hasReceipt, isTrue);
       expect((await controller.loadReceipt(tx))!.contentType, 'image/jpeg');
 
@@ -96,14 +98,16 @@ void main() {
         await controller.update(tx, tx.toDraft(), removeReceipt: true),
         isTrue,
       );
-      tx = repo.items.single;
+      tx = created();
       expect(tx.hasReceipt, isFalse);
       expect(repo.receipts, isEmpty);
       expect(await controller.loadReceipt(tx), isNull);
     });
 
     test('offline: transaksi tersimpan di perangkat dan ditandai', () async {
-      final repo = FakeTransactionsRepository()..offline = true;
+      final repo = FakeTransactionsRepository()
+        ..offline = true
+        ..items = [openingCash()];
       addTearDown(repo.dispose);
       final controller = TransactionsController(
         repo,
@@ -117,7 +121,7 @@ void main() {
       expect(await controller.create('tx-1', _draft()), isTrue);
       expect(controller.notice, TransactionsController.offlineNotice);
       await Future<void>.delayed(Duration.zero);
-      final tx = controller.transactions.single;
+      final tx = controller.transactions.singleWhere((t) => t.id == 'tx-1');
       expect(tx.isSyncing, isTrue);
       expect(controller.syncingCount, 1);
       // Edit/hapus ditunda sampai transaksi diterima server.
@@ -125,7 +129,7 @@ void main() {
 
       // Retry dengan ID yang sama tidak menggandakan transaksi.
       expect(await controller.create('tx-1', _draft()), isTrue);
-      expect(repo.items, hasLength(1));
+      expect(repo.items.where((t) => t.id == 'tx-1'), hasLength(1));
     });
 
     test('codec: transaksi lama tanpa field baru tetap terbaca', () {

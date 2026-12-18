@@ -18,6 +18,7 @@ import '../application/payables_controller.dart';
 import '../domain/payable.dart';
 import '../../../core/constants/app_icons.dart';
 
+// Form tambah/edit utang: pemasok, nomor, nominal, tanggal, akun beban, dan foto nota.
 class PayableFormPage extends StatefulWidget {
   const PayableFormPage({
     super.key,
@@ -36,6 +37,7 @@ class PayableFormPage extends StatefulWidget {
   State<PayableFormPage> createState() => _PayableFormPageState();
 }
 
+// State form utang; menyimpan isian kolom dan foto nota.
 class _PayableFormPageState extends State<PayableFormPage> {
   late final _id = widget.existing?.id ?? widget.controller.newPayableId();
   late final _supplier = TextEditingController(
@@ -65,6 +67,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
   bool get _hasSavedReceipt =>
       (widget.existing?.hasReceipt ?? false) && !_removeReceipt;
 
+  // Ambil foto nota dari kamera atau galeri.
   Future<void> _pickReceipt(ImageSource source) async {
     setState(() => _picking = true);
     final result = await pickReceiptImage(source);
@@ -81,6 +84,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
     });
   }
 
+  // Hapus foto nota yang dipilih/tersimpan.
   void _clearReceipt() => setState(() {
     _receipt = null;
     if (widget.existing?.hasReceipt ?? false) _removeReceipt = true;
@@ -101,6 +105,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
     return today.isBefore(start) ? start : today;
   }
 
+  // Pilih tanggal terbit tagihan.
   Future<void> _pickIssueDate() async {
     final first = dateOnly(widget.bookkeepingStartDate);
     final today = dateOnly(DateTime.now());
@@ -122,6 +127,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
     });
   }
 
+  // Pilih tanggal jatuh tempo.
   Future<void> _pickDueDate() async {
     final first = dateOnly(_issueDate);
     final picked = await showDatePicker(
@@ -133,6 +139,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
     if (picked != null) setState(() => _dueDate = dateOnly(picked));
   }
 
+  // Susun objek Payable dari isian form lalu simpan lewat controller (status awal pending).
   Future<void> _submit() async {
     final existing = widget.existing;
     final payable = Payable(
@@ -171,6 +178,7 @@ class _PayableFormPageState extends State<PayableFormPage> {
     }
   }
 
+  // Susunan form utang beserta tombol simpan.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(

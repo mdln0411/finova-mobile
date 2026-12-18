@@ -6,8 +6,10 @@ import '../domain/auth_validators.dart';
 import 'widgets/auth_layout.dart';
 import 'widgets/password_field.dart';
 
+// Satu halaman dipakai untuk tiga mode: masuk, daftar, dan lupa password.
 enum AuthPageMode { login, register, reset }
 
+// Halaman autentikasi; tampilannya menyesuaikan mode yang dikirim router.
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key, required this.controller, required this.mode});
   final AuthController controller;
@@ -17,6 +19,7 @@ class AuthPage extends StatefulWidget {
 }
 
 class _AuthPageState extends State<AuthPage> {
+  // Key form untuk menjalankan validasi semua input sekaligus, dan controller untuk membaca isi tiap kolom.
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -26,6 +29,7 @@ class _AuthPageState extends State<AuthPage> {
   bool get _register => widget.mode == AuthPageMode.register;
   bool get _reset => widget.mode == AuthPageMode.reset;
 
+  // Bersihkan TextEditingController agar tidak memory leak.
   @override
   void dispose() {
     _name.dispose();
@@ -35,11 +39,13 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
+  // Pindah halaman (mis. ke daftar/login) sambil menghapus pesan error lama.
   void _navigate(String path) {
     widget.controller.clearActionMessage();
     context.go(path);
   }
 
+  // Tombol utama: validasi form, lalu panggil login / daftar / kirim email reset sesuai mode.
   Future<void> _submit() async {
     if (widget.controller.busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -60,6 +66,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  // ListenableBuilder: tampilan dibangun ulang saat AuthController berubah (busy, error).
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -114,6 +121,7 @@ class _AuthPageState extends State<AuthPage> {
                         'Jika email tersebut terdaftar, Anda akan menerima tautan reset password. '
                         'Periksa kotak masuk dan folder spam Anda.',
                   ),
+                // Kolom nama hanya muncul di mode daftar.
                 if (_register) ...[
                   TextFormField(
                     controller: _name,
@@ -176,6 +184,7 @@ class _AuthPageState extends State<AuthPage> {
                       enabled: !busy,
                       label: 'Konfirmasi password',
                       isNewPassword: true,
+                      // Konfirmasi password harus sama dengan password.
                       validator: (value) =>
                           AuthValidators.confirmPassword(value, _password.text),
                       onSubmitted: _submit,
@@ -193,6 +202,7 @@ class _AuthPageState extends State<AuthPage> {
                 ],
                 const SizedBox(height: 24),
                 FilledButton(
+                  // Tombol dinonaktifkan saat proses berjalan agar tidak terkirim dua kali.
                   onPressed: busy ? null : _submit,
                   child: busy
                       ? const SizedBox(

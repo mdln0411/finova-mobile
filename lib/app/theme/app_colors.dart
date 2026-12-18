@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 /// Palet Finova bergaya playful: biru cerah sebagai warna utama, ditemani
 /// ungu, kuning, pink, mint, dan oranye untuk aksen yang ceria.
 abstract final class AppColors {
+  // Warna aksen utama yang dipakai di seluruh aplikasi.
   static const primary = Color(0xFF3B5BFD);
   static const primaryDeep = Color(0xFF2236C9);
   static const purple = Color(0xFF8B5CF6);
@@ -15,6 +16,7 @@ abstract final class AppColors {
   /// Latar halaman: putih dengan sedikit rona lavender.
   static const background = Color(0xFFF5F6FF);
   static const surface = Color(0xFFF1F3FE);
+  // Warna teks utama, teks sekunder (muted), dan garis tepi.
   static const text = Color(0xFF151A3D);
   static const muted = Color(0xFF6B7194);
   static const border = Color(0xFFE3E6F8);

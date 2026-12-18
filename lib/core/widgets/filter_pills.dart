@@ -45,6 +45,7 @@ class FilterPills<T> extends StatelessWidget {
   );
 }
 
+// Satu tombol pil; berwarna solid saat terpilih, polos saat tidak.
 class _Pill extends StatelessWidget {
   const _Pill({
     required this.label,
